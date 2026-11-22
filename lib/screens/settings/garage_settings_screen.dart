@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/api/api_exception.dart';
@@ -152,7 +152,7 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
     padding: const EdgeInsets.only(top: 8, bottom: 12),
     child: Text(
       title,
-      style: GoogleFonts.poppins(
+      style: AppFonts.body(
         fontSize: AppText.body,
         fontWeight: FontWeight.w600,
         color: context.palette.textPrimary,
@@ -202,7 +202,7 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
       appBar: AppBar(
         title: Text(
           'Garage Settings',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
       body: Form(
@@ -277,7 +277,7 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
               padding: const EdgeInsets.only(top: 6, bottom: 14),
               child: Text(
                 'Selected rate is the default on new bills.',
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.label,
                   color: context.palette.textMuted,
                 ),

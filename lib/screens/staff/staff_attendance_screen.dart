@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../models/staff.dart';
 import '../../providers/garage_provider.dart';
@@ -7,6 +7,7 @@ import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/date_formatter.dart';
+import '../../utils/error_message.dart';
 import 'staff_salary_screen.dart';
 import '../../theme/app_text.dart';
 
@@ -58,11 +59,17 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
     }
 
     final provider = Provider.of<GarageProvider>(context, listen: false);
-    await provider.markAttendance(
-      staffId: widget.staff.id,
-      date: _selectedDate,
-      status: status,
-    );
+    try {
+      await provider.markAttendance(
+        staffId: widget.staff.id,
+        date: _selectedDate,
+        status: status,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+      return;
+    }
     if (!mounted) return;
 
     showAppSnackBar(
@@ -102,7 +109,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
       appBar: AppBar(
         title: Text(
           '${widget.staff.name} - Attendance',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
@@ -144,7 +151,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
                     child: Text(
                       AppDateFormatter.formatMonthYear(_currentMonth),
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                         color: palette.textPrimary,
@@ -211,7 +218,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
                         child: Text(
                           day,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontWeight: FontWeight.w700,
                             fontSize: AppText.caption,
                             color: isSunday
@@ -307,7 +314,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
                               children: [
                                 Text(
                                   '$dayNum',
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.caption,
                                     fontWeight: isSelected
                                         ? FontWeight.w700
@@ -356,7 +363,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
                     children: [
                       Text(
                         AppDateFormatter.formatDayDate(_selectedDate),
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.title,
                           fontWeight: FontWeight.w700,
                         ),
@@ -373,7 +380,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
                           ),
                           child: Text(
                             'Status: ${selectedRecord.status.displayName}',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w700,
                               color: palette.primary,
@@ -461,7 +468,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
           children: [
             Text(
               count,
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.title,
                 fontWeight: FontWeight.w700,
                 color: color,
@@ -470,7 +477,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
             const SizedBox(height: 2),
             Text(
               label,
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.label,
                 fontWeight: FontWeight.w600,
                 color: context.palette.textPrimary,

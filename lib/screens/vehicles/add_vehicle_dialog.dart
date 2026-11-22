@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/vehicle.dart';
@@ -163,7 +163,7 @@ class _AddVehicleDialogState extends State<AddVehicleDialog> {
                     Expanded(
                       child: Text(
                         isEditing ? 'Edit Vehicle' : 'Add New Vehicle',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.headline,
                           fontWeight: FontWeight.w700,
                           color: palette.textPrimary,
@@ -189,8 +189,9 @@ class _AddVehicleDialogState extends State<AddVehicleDialog> {
                     prefixIcon: Icon(Icons.pin_rounded, color: palette.primary),
                   ),
                   validator: (val) {
-                    if (val == null || val.trim().isEmpty)
+                    if (val == null || val.trim().isEmpty) {
                       return 'Registration number is required';
+                    }
                     return null;
                   },
                 ),
@@ -260,7 +261,7 @@ class _AddVehicleDialogState extends State<AddVehicleDialog> {
                 // Fuel Type Selector
                 Text(
                   'Fuel Type',
-                  style: GoogleFonts.poppins(
+                  style: AppFonts.body(
                     fontSize: AppText.caption,
                     fontWeight: FontWeight.w600,
                     color: palette.textSecondary,
@@ -309,11 +310,13 @@ class _AddVehicleDialogState extends State<AddVehicleDialog> {
                           ),
                         ),
                         validator: (val) {
-                          if (val == null || val.trim().isEmpty)
+                          if (val == null || val.trim().isEmpty) {
                             return 'KM is required';
+                          }
                           final km = parseGroupedInt(val);
-                          if (km == null || km < 0)
+                          if (km == null || km < 0) {
                             return 'Enter a valid KM reading';
+                          }
                           return null;
                         },
                       ),

@@ -29,12 +29,7 @@ extension StaffRoleExtension on StaffRole {
   }
 }
 
-enum AttendanceStatus {
-  present,
-  halfDay,
-  absent,
-  leave,
-}
+enum AttendanceStatus { present, halfDay, absent, leave }
 
 extension AttendanceStatusExtension on AttendanceStatus {
   String get displayName {

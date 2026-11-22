@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/customer.dart';
-import '../../models/invoice.dart';
 import '../../models/job_card.dart';
 import '../../models/vehicle.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
@@ -13,18 +13,19 @@ import '../../theme/app_text.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/date_formatter.dart';
+import '../../utils/error_message.dart';
+import '../../widgets/book_service_card.dart';
+import '../../widgets/premium_widgets.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/subscription_banner.dart';
 import '../customers/customer_detail_screen.dart';
 import '../customers/customers_list_screen.dart';
-import '../invoices/invoice_preview_screen.dart';
 import '../invoices/invoices_list_screen.dart';
 import '../job_cards/job_card_detail_screen.dart';
 import '../job_cards/job_cards_list_screen.dart';
-import '../workflow/quick_service_wizard.dart';
-import '../../utils/error_message.dart';
+import '../more/more_menu_screen.dart';
 
-/// Home: find a car, start work, see what's on the floor and what's owed.
+/// Home: match the premium mock — welcome + SUV, start work, money, workshop.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -42,8 +43,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
-  void _push(Widget screen) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  void _push(Widget screen) => Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push(MaterialPageRoute(builder: (_) => screen));
 
   Future<void> _refresh() async {
     try {
@@ -54,105 +57,112 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'N';
+    if (parts.length == 1) {
+      return String.fromCharCode(parts.first.runes.first).toUpperCase();
+    }
+    return (String.fromCharCode(parts.first.runes.first) +
+            String.fromCharCode(parts.last.runes.first))
+        .toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<GarageProvider>();
+    final auth = context.watch<AuthProvider>();
     final palette = context.palette;
+    final shop = provider.profile.name;
+    final userName = (auth.user?.name.trim().isNotEmpty ?? false)
+        ? auth.user!.name.trim()
+        : 'there';
+    final avatarInitial = _initials(userName);
 
     return Scaffold(
       backgroundColor: palette.background,
-      appBar: AppBar(
-        centerTitle: false,
-        titleSpacing: 16,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              provider.profile.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              AppDateFormatter.formatDayDate(DateTime.now()),
-              style: GoogleFonts.poppins(
-                fontSize: AppText.label,
-                color: palette.textMuted,
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            // Extra bottom inset so content clears the floating glass pill.
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            children: [
+              PremiumHomeHeader(
+                shopName: shop.isEmpty ? 'NT Garage & Body Shop' : shop,
+                initial: avatarInitial,
+                notificationCount: provider.activeJobCards.length.clamp(0, 9),
+                onAvatar: () => _push(const MoreMenuScreen()),
               ),
-            ),
-          ],
-        ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          children: [
-            const SubscriptionBanner(),
-            TextField(
-              controller: _search,
-              onChanged: (v) => setState(() => _query = v.trim()),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search plate, phone or name',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear',
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => setState(() {
-                          _search.clear();
-                          _query = '';
-                        }),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (_query.isNotEmpty)
-              ..._searchResults(provider, palette)
-            else ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _push(
-                        const CustomersListScreen(isSelectionMode: true),
-                      ),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('New job card'),
-                    ),
+              const SizedBox(height: 2),
+              PremiumWelcomeHero(userName: userName),
+              const SizedBox(height: 2),
+              const SubscriptionBanner(),
+              TextField(
+                controller: _search,
+                onChanged: (v) => setState(() => _query = v.trim()),
+                textInputAction: TextInputAction.search,
+                style: AppFonts.body(fontSize: AppText.body),
+                decoration: InputDecoration(
+                  hintText: 'Search plate, phone or customer name',
+                  hintStyle: AppFonts.body(
+                    fontSize: AppText.body,
+                    color: palette.textMuted,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _push(const QuickServiceWizard()),
-                      icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                      label: const Text('Quick bill'),
-                    ),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: palette.textMuted,
                   ),
-                ],
+                  filled: true,
+                  fillColor: palette.surface,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: palette.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: palette.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: palette.primary, width: 1.4),
+                  ),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => setState(() {
+                            _search.clear();
+                            _query = '';
+                          }),
+                        ),
+                ),
               ),
-              const SizedBox(height: 20),
-              _MoneyToday(provider: provider),
-              const SizedBox(height: 24),
-              _SectionTitle(
-                'In the workshop',
-                count: provider.activeJobCards.length,
-                action: 'All jobs',
-                onAction: () => _push(const JobCardsListScreen()),
-              ),
-              _workshopList(provider, palette),
-              const SizedBox(height: 24),
-              _SectionTitle(
-                'Recent bills',
-                action: 'All bills',
-                onAction: () => _push(const InvoicesListScreen()),
-              ),
-              _billsList(provider, palette),
+              const SizedBox(height: 14),
+              if (_query.isNotEmpty)
+                ..._searchResults(provider, palette)
+              else ...[
+                const BookServiceCard(),
+                const SizedBox(height: 14),
+                _MoneyToday(provider: provider),
+                const SizedBox(height: 22),
+                _SectionTitle(
+                  'In the workshop',
+                  count: provider.activeJobCards.length,
+                  action: 'All jobs',
+                  onAction: () => _push(const JobCardsListScreen()),
+                ),
+                _workshopList(provider, palette),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -186,7 +196,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               Text(
                 'No match for "$_query"',
-                style: GoogleFonts.poppins(color: palette.textSecondary),
+                style: AppFonts.body(color: palette.textSecondary),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
@@ -199,28 +209,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ];
     }
     return [
-      _Group(
-        children: [
-          for (final v in vehicles)
-            _vehicleRow(v, provider.getCustomerById(v.customerId), palette),
-          for (final c in customers)
-            _Row(
-              title: c.name,
-              subtitle: c.phone,
-              onTap: () => _push(CustomerDetailScreen(customer: c)),
-            ),
-        ],
-      ),
+      for (final v in vehicles) ...[
+        _SearchCard(
+          title: v.registrationNumber,
+          subtitle: [
+            v.displayName,
+            if (provider.getCustomerById(v.customerId) != null)
+              provider.getCustomerById(v.customerId)!.name,
+          ].join(' · '),
+          onTap: () {
+            final owner = provider.getCustomerById(v.customerId);
+            if (owner != null) {
+              _push(CustomerDetailScreen(customer: owner));
+            }
+          },
+        ),
+        const SizedBox(height: 8),
+      ],
+      for (final c in customers) ...[
+        _SearchCard(
+          title: c.name,
+          subtitle: c.phone,
+          onTap: () => _push(CustomerDetailScreen(customer: c)),
+        ),
+        const SizedBox(height: 8),
+      ],
     ];
   }
-
-  Widget _vehicleRow(Vehicle v, Customer? owner, AppPalette palette) => _Row(
-    title: v.registrationNumber,
-    subtitle: [v.displayName, if (owner != null) owner.name].join(' · '),
-    onTap: owner == null
-        ? null
-        : () => _push(CustomerDetailScreen(customer: owner)),
-  );
 
   Widget _workshopList(GarageProvider provider, AppPalette palette) {
     final jobs = provider.activeJobCards
@@ -230,88 +245,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (jobs.isEmpty) {
       return const _Empty('No vehicles in the workshop.');
     }
-    return _Group(
-      children: [for (final jc in jobs.take(5)) _jobRow(jc, provider, palette)],
-    );
-  }
-
-  Widget _jobRow(JobCard jc, GarageProvider provider, AppPalette palette) {
-    final v = provider.getVehicleById(jc.vehicleId);
-    final c = provider.getCustomerById(jc.customerId);
-    final late = jc.promisedDeliveryDate.isBefore(DateTime.now());
-    return _Row(
-      title: v?.registrationNumber ?? jc.jobCardNumber,
-      subtitle: [v?.displayName, c?.name].whereType<String>().join(' · '),
-      trailing: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          StatusBadge.fromJobStatus(jc.status),
-          const SizedBox(height: 4),
-          Text(
-            late
-                ? 'Late · ${AppDateFormatter.formatTime(jc.promisedDeliveryDate)}'
-                : 'Due ${AppDateFormatter.formatRelative(jc.promisedDeliveryDate)}',
-            style: GoogleFonts.poppins(
-              fontSize: AppText.label,
-              color: late ? palette.absent : palette.textMuted,
-              fontWeight: late ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
-      ),
-      onTap: () => _push(JobCardDetailScreen(jobCardId: jc.id)),
-    );
-  }
-
-  Widget _billsList(GarageProvider provider, AppPalette palette) {
-    final bills = provider.recentInvoices.take(4).toList();
-    if (bills.isEmpty) return const _Empty('No bills yet.');
-    return _Group(
+    return Column(
       children: [
-        for (final inv in bills)
-          _Row(
-            title:
-                provider.getCustomerById(inv.customerId)?.name ??
-                inv.invoiceNumber,
-            subtitle:
-                '${inv.invoiceNumber} · ${AppDateFormatter.formatShortDate(inv.invoiceDate)}',
-            trailing: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  CurrencyFormatter.format(inv.grandTotal),
-                  style: GoogleFonts.poppins(
-                    fontSize: AppText.body,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  switch (inv.status) {
-                    InvoiceStatus.paid => 'Paid',
-                    InvoiceStatus.cancelled => 'Cancelled',
-                    _ => '${CurrencyFormatter.format(inv.balanceDue)} due',
-                  },
-                  style: GoogleFonts.poppins(
-                    fontSize: AppText.label,
-                    color: switch (inv.status) {
-                      InvoiceStatus.paid => palette.paid,
-                      InvoiceStatus.cancelled => palette.textMuted,
-                      _ => palette.pending,
-                    },
-                  ),
-                ),
-              ],
-            ),
-            onTap: () => _push(InvoicePreviewScreen(invoiceId: inv.id)),
+        for (final jc in jobs.take(5)) ...[
+          _WorkshopJobCard(
+            job: jc,
+            vehicle: provider.getVehicleById(jc.vehicleId),
+            customer: provider.getCustomerById(jc.customerId),
+            onTap: () => _push(JobCardDetailScreen(jobCardId: jc.id)),
           ),
+          const SizedBox(height: 10),
+        ],
       ],
     );
   }
 }
 
-/// Today's money in three plain figures. Tapping "Due" opens the bills list.
 class _MoneyToday extends StatelessWidget {
   const _MoneyToday({required this.provider});
   final GarageProvider provider;
@@ -319,73 +268,38 @@ class _MoneyToday extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    Widget figure(
-      String label,
-      double value,
-      Color color, {
-      VoidCallback? onTap,
-    }) => Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: GoogleFonts.poppins(
-                  fontSize: AppText.label,
-                  color: palette.textMuted,
-                ),
-              ),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  CurrencyFormatter.format(value),
-                  style: GoogleFonts.poppins(
-                    fontSize: AppText.title,
-                    fontWeight: FontWeight.w600,
-                    color: color,
-                  ),
-                ),
-              ),
-            ],
-          ),
+    final due = provider.totalPendingPayments;
+    return Row(
+      children: [
+        PremiumStatTile(
+          label: 'Collected today',
+          value: CurrencyFormatter.format(provider.todayCollection),
+          icon: Icons.payments_outlined,
+          iconColor: palette.paid,
+          iconBg: palette.paid.withValues(alpha: 0.12),
         ),
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        children: [
-          figure(
-            'Collected today',
-            provider.todayCollection,
-            palette.textPrimary,
-          ),
-          figure('Spent today', provider.todayExpenses, palette.textPrimary),
-          figure(
-            'Due from customers',
-            provider.totalPendingPayments,
-            provider.totalPendingPayments > 0
-                ? palette.pending
-                : palette.textPrimary,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const InvoicesListScreen()),
-            ),
-          ),
-        ],
-      ),
+        const SizedBox(width: 8),
+        PremiumStatTile(
+          label: 'Spent today',
+          value: CurrencyFormatter.format(provider.todayExpenses),
+          icon: Icons.shopping_cart_outlined,
+          iconColor: palette.primary,
+          iconBg: palette.primary.withValues(alpha: 0.10),
+        ),
+        const SizedBox(width: 8),
+        PremiumStatTile(
+          label: 'Due from customers',
+          value: CurrencyFormatter.format(due),
+          icon: Icons.groups_outlined,
+          iconColor: palette.pending,
+          iconBg: palette.pending.withValues(alpha: 0.12),
+          valueColor: due > 0 ? palette.pending : palette.textPrimary,
+          onTap: () => Navigator.of(
+            context,
+            rootNavigator: true,
+          ).push(MaterialPageRoute(builder: (_) => const InvoicesListScreen())),
+        ),
+      ],
     );
   }
 }
@@ -401,15 +315,15 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
           Expanded(
             child: Text(
               count == null ? title : '$title ($count)',
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.body,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -417,113 +331,188 @@ class _SectionTitle extends StatelessWidget {
             TextButton(
               onPressed: onAction,
               style: TextButton.styleFrom(
-                foregroundColor: palette.textSecondary,
+                foregroundColor: palette.primary,
                 visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: Text(action!),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A bordered group of divided rows: dense, scannable, one surface.
-class _Group extends StatelessWidget {
-  const _Group({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        border: Border.all(color: palette.border),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) Divider(height: 1, indent: 14, color: palette.divider),
-            children[i],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.title,
-    required this.subtitle,
-    this.trailing,
-    this.onTap,
-  });
-  final String title;
-  final String subtitle;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
-                      fontSize: AppText.body,
-                      fontWeight: FontWeight.w600,
+                    action!,
+                    style: AppFonts.body(
+                      fontSize: AppText.label,
+                      fontWeight: FontWeight.w700,
+                      color: palette.primary,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
-                      fontSize: AppText.label,
-                      color: palette.textSecondary,
-                    ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: palette.primary,
                   ),
                 ],
               ),
             ),
-            // Scale the trailing block down rather than overflow on narrow
-            // screens or with large text.
-            if (trailing != null) ...[
-              const SizedBox(width: 12),
-              // Tight + right-aligned: a loose Flexible left the unused
-              // half of its slot empty after the amount, so amounts floated
-              // mid-row instead of lining up on the right edge.
-              Expanded(
-                flex: 2,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: trailing!,
-                  ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkshopJobCard extends StatelessWidget {
+  const _WorkshopJobCard({
+    required this.job,
+    required this.vehicle,
+    required this.customer,
+    required this.onTap,
+  });
+
+  final JobCard job;
+  final Vehicle? vehicle;
+  final Customer? customer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final late = job.promisedDeliveryDate.isBefore(DateTime.now());
+    final dueLabel = late
+        ? 'Late · ${AppDateFormatter.formatTime(job.promisedDeliveryDate)}'
+        : 'Due ${AppDateFormatter.formatRelative(job.promisedDeliveryDate)}';
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: palette.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: palette.border),
+            boxShadow: AppDimens.cardShadow(palette.textPrimary),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: palette.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.directions_car_filled_rounded,
+                  color: palette.primary,
+                  size: 22,
                 ),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      vehicle?.registrationNumber ?? job.jobCardNumber,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.body(
+                        fontSize: AppText.body,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        vehicle?.displayName,
+                        customer?.name,
+                      ].whereType<String>().join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.body(
+                        fontSize: AppText.label,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 14,
+                          color: late ? palette.absent : palette.textMuted,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            dueLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.body(
+                              fontSize: AppText.label,
+                              color: late ? palette.absent : palette.textMuted,
+                              fontWeight: late
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusBadge.fromJobStatus(job.status),
             ],
-          ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _SearchCard extends StatelessWidget {
+  const _SearchCard({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return PremiumCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: AppFonts.body(
+              fontSize: AppText.body,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: AppFonts.body(
+              fontSize: AppText.label,
+              color: palette.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -536,9 +525,6 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 16),
-    child: Text(
-      text,
-      style: GoogleFonts.poppins(color: context.palette.textMuted),
-    ),
+    child: Text(text, style: AppFonts.body(color: context.palette.textMuted)),
   );
 }

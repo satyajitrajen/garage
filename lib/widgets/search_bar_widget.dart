@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import '../theme/app_dimens.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text.dart';
@@ -43,19 +43,23 @@ class CustomSearchBar extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 14, right: 10),
-            child: Icon(Icons.search_rounded, color: palette.textMuted, size: 22),
+            child: Icon(
+              Icons.search_rounded,
+              color: palette.textMuted,
+              size: 22,
+            ),
           ),
           Expanded(
             child: TextField(
               controller: controller,
               onChanged: onChanged,
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.subtitle,
                 color: palette.textPrimary,
               ),
               decoration: InputDecoration(
                 hintText: hintText,
-                hintStyle: GoogleFonts.poppins(
+                hintStyle: AppFonts.body(
                   color: palette.textMuted,
                   fontSize: AppText.body,
                 ),
@@ -72,7 +76,11 @@ class CustomSearchBar extends StatelessWidget {
           ),
           if (controller.text.isNotEmpty)
             IconButton(
-              icon: Icon(Icons.close_rounded, size: 18, color: palette.textMuted),
+              icon: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: palette.textMuted,
+              ),
               onPressed: () {
                 controller.clear();
                 onChanged?.call('');
@@ -80,11 +88,7 @@ class CustomSearchBar extends StatelessWidget {
               },
             ),
           if (trailing != null) ...[
-            Container(
-              height: 24,
-              width: 1,
-              color: palette.border,
-            ),
+            Container(height: 24, width: 1, color: palette.border),
             trailing!,
           ],
         ],

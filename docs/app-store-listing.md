@@ -93,5 +93,6 @@ Data linked to the user, used for App Functionality, not used for tracking:
 - User content: customer, vehicle, invoice and expense records
 - Identifiers: user ID, device ID (push token)
 - Purchases: purchase history (subscriptions)
+- Usage analytics: sessions, screen views, events and crash reports (collected by the app developer only)
 
-No tracking. No third-party advertising.
+No tracking. No third-party advertising. Usage analytics are collected by the app developer for its own product improvements and are not used for tracking.

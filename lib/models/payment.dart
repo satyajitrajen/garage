@@ -1,11 +1,4 @@
-enum PaymentMode {
-  cash,
-  upi,
-  card,
-  bankTransfer,
-  cheque,
-  other,
-}
+enum PaymentMode { cash, upi, card, bankTransfer, cheque, other }
 
 extension PaymentModeExtension on PaymentMode {
   String get displayName {

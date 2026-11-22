@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'widgets/readable_width.dart';
 
 import 'data/api/api_client.dart';
 import 'data/api/api_config.dart';
@@ -9,7 +10,10 @@ import 'data/garage_repository.dart';
 import 'data/mock/mock_garage_repository.dart';
 import 'providers/auth_provider.dart';
 import 'providers/garage_provider.dart';
+import 'screens/auth/accept_invite_screen.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/auth/verify_email_screen.dart';
+import 'theme/app_scale.dart';
 import 'theme/app_theme.dart';
 import 'screens/main_navigation_screen.dart';
 import 'screens/settings/deletion_pending_screen.dart';
@@ -26,7 +30,10 @@ Future<void> main() async {
   // a per-app ingestion key (not a secret); override with --dart-define.
   if (!ApiConfig.useMock) {
     await AppAnalytics.instance.init(
-      appKey: const String.fromEnvironment('NX_APP_KEY', defaultValue: 'nxapp_f18a42ebbb54c74409b510527018014cca82b69cb6cde371'),
+      appKey: const String.fromEnvironment(
+        'NX_APP_KEY',
+        defaultValue: 'nxapp_f18a42ebbb54c74409b510527018014cca82b69cb6cde371',
+      ),
       appVersion: '1.0.0+5',
     );
   }
@@ -60,9 +67,7 @@ class NTGarageApp extends StatelessWidget {
     if (repo != null) {
       return MultiProvider(
         providers: [
-          ChangeNotifierProvider<AuthProvider>(
-            create: (_) => AuthProvider(),
-          ),
+          ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
           ChangeNotifierProvider<GarageProvider>(
             create: (_) => GarageProvider(repo)..load(),
           ),
@@ -71,6 +76,12 @@ class NTGarageApp extends StatelessWidget {
           title: 'NT Garage',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
+          // Transit Red is light-only (design system §6).
+          themeMode: ThemeMode.light,
+          builder: (context, child) => AppScale.wrap(
+            context,
+            child == null ? null : ReadableWidth(child: child),
+          ),
           home: const MainNavigationScreen(),
         ),
       );
@@ -100,6 +111,12 @@ class NTGarageApp extends StatelessWidget {
         title: 'NT Garage',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
+        // Transit Red is light-only (design system §6).
+        themeMode: ThemeMode.light,
+        builder: (context, child) => AppScale.wrap(
+          context,
+          child == null ? null : ReadableWidth(child: child),
+        ),
         navigatorObservers: [AppAnalytics.instance.observer],
         home: const AppGate(),
       ),
@@ -124,9 +141,7 @@ class _AppGateState extends State<AppGate> {
     final auth = context.watch<AuthProvider>();
 
     if (auth.isInitializing) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (!auth.isAuthenticated) {
       _loadedGarage = null;
@@ -136,6 +151,12 @@ class _AppGateState extends State<AppGate> {
     final deleteAt = auth.user?.deletionScheduledAt;
     if (deleteAt != null) {
       return DeletionPendingScreen(deleteAt: deleteAt);
+    }
+    // Enforced: a fresh account cannot use the app until the email is
+    // verified. The screen offers resend / token paste, and sign-out (for
+    // dev mail setups where the link never lands).
+    if (!auth.isEmailVerified) {
+      return VerifyEmailScreen(email: auth.user?.email);
     }
     if (auth.garageId == null) {
       return Scaffold(
@@ -147,9 +168,26 @@ class _AppGateState extends State<AppGate> {
               children: [
                 const Icon(Icons.store_outlined, size: 40),
                 const SizedBox(height: 12),
-                const Text('No active garage on this account.'),
+                const Text(
+                  'No active garage on this account.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'If you were invited, paste the invite link to join.',
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 16),
                 FilledButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const AcceptInviteScreen(),
+                    ),
+                  ),
+                  child: const Text('Accept invite'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
                   onPressed: auth.logout,
                   child: const Text('Sign out'),
                 ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
-import '../../widgets/list_row.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
 import '../../models/customer.dart';
@@ -10,11 +9,14 @@ import '../../theme/app_palette.dart';
 import '../../utils/currency_formatter.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../../widgets/gradient_button.dart';
+import '../../widgets/premium_widgets.dart';
 import '../../widgets/search_bar_widget.dart';
 import '../vehicles/vehicle_selection_screen.dart';
 import 'add_customer_screen.dart';
 import 'customer_detail_screen.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/nav_bar_inset.dart';
+import '../../widgets/garage_refresh.dart';
 
 class CustomersListScreen extends StatefulWidget {
   final bool isSelectionMode;
@@ -72,7 +74,7 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
       appBar: AppBar(
         title: Text(
           widget.isSelectionMode ? 'Select Customer' : 'Customers',
-          style: GoogleFonts.poppins(
+          style: AppFonts.display(
             fontSize: AppText.title,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.3,
@@ -82,19 +84,21 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
       // Empty list: its empty state already has the Add button.
       floatingActionButton: provider.customers.isEmpty
           ? null
-          : PermissionGate(
-              permission: Permissions.customersManage,
-              child: GradientFloatingActionButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AddCustomerScreen(),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('New Customer'),
+          : AboveNavBar(
+              child: PermissionGate(
+                permission: Permissions.customersManage,
+                child: GradientFloatingActionButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AddCustomerScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New customer'),
+                ),
               ),
             ),
       body: Column(
@@ -124,7 +128,7 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
                         _ => 'Choose the customer for this job',
                       }
                     : '${customers.length} customer${customers.length == 1 ? '' : 's'}',
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.caption,
                   color: palette.textSecondary,
                 ),
@@ -135,53 +139,93 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
 
           // Customer Cards List
           Expanded(
-            child: customers.isEmpty
-                ? EmptyStateWidget(
-                    icon: Icons.people_outline_rounded,
-                    title: 'No Customers Found',
-                    description: _searchQuery.isEmpty
-                        ? 'Your customer database is empty. Add your first customer!'
-                        : 'No results found for "$_searchQuery". Try another search term.',
-                    buttonText: 'Add New Customer',
-                    onButtonPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const AddCustomerScreen(),
-                        ),
-                      );
-                    },
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.only(top: 8, bottom: 120),
-                    itemCount: customers.length,
-                    separatorBuilder: (_, _) => const RowDivider(),
-                    itemBuilder: (context, index) {
-                      final customer = customers[index];
-                      final vehicles = provider.getVehiclesForCustomer(
-                        customer.id,
-                      );
-                      final due = provider.getCustomerOutstandingBalance(
-                        customer.id,
-                      );
-                      return ListRow(
-                        title: customer.name,
-                        subtitle: customer.phone,
-                        detail: vehicles.isEmpty
-                            ? 'No vehicle'
-                            : vehicles
-                                  .map((v) => v.registrationNumber)
-                                  .join(', '),
-                        trailingTop: due > 0
-                            ? RowAmount(
-                                '${CurrencyFormatter.format(due)} due',
-                                color: palette.pending,
-                              )
-                            : null,
-                        onTap: () => _onCustomerSelected(customer),
-                      );
-                    },
-                  ),
+            child: GarageRefresh(
+              child: customers.isEmpty
+                  ? EmptyStateWidget(
+                      icon: Icons.people_outline_rounded,
+                      title: 'No customers found',
+                      description: _searchQuery.isEmpty
+                          ? 'Your customer list is empty. Add your first customer.'
+                          : 'No results found for "$_searchQuery". Try another search term.',
+                      buttonText: 'New customer',
+                      onButtonPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const AddCustomerScreen(),
+                          ),
+                        );
+                      },
+                    )
+                  : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                      itemCount: customers.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final customer = customers[index];
+                        final vehicles = provider.getVehiclesForCustomer(
+                          customer.id,
+                        );
+                        final due = provider.getCustomerOutstandingBalance(
+                          customer.id,
+                        );
+                        return PremiumCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          onTap: () => _onCustomerSelected(customer),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      customer.name,
+                                      style: AppFonts.body(
+                                        fontSize: AppText.body,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      customer.phone,
+                                      style: AppFonts.body(
+                                        fontSize: AppText.caption,
+                                        color: palette.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      vehicles.isEmpty
+                                          ? 'No vehicle'
+                                          : vehicles
+                                                .map(
+                                                  (v) => v.registrationNumber,
+                                                )
+                                                .join(', '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppFonts.body(
+                                        fontSize: AppText.label,
+                                        color: palette.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (due > 0)
+                                DueAmountChip(
+                                  '${CurrencyFormatter.format(due)} due',
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
           ),
         ],
       ),

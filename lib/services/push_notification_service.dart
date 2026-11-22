@@ -41,7 +41,11 @@ class PushNotificationService {
       await Firebase.initializeApp(options: options);
       _messaging = FirebaseMessaging.instance;
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-      await _messaging!.requestPermission(alert: true, badge: true, sound: true);
+      await _messaging!.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
       await _messaging!.setForegroundNotificationPresentationOptions(
         alert: true,
         badge: true,
@@ -76,7 +80,9 @@ class PushNotificationService {
     try {
       await client.post('/api/garages/$garageId/devices/token', {
         'token': token,
-        'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+        'platform': defaultTargetPlatform == TargetPlatform.iOS
+            ? 'ios'
+            : 'android',
       });
       _client = client;
       _registeredGarage = garageId;
@@ -93,7 +99,9 @@ class PushNotificationService {
     _registeredGarage = null;
     if (token == null || client == null || garage == null) return;
     try {
-      await client.delete('/api/garages/$garage/devices/token', {'token': token});
+      await client.delete('/api/garages/$garage/devices/token', {
+        'token': token,
+      }, false);
     } catch (e) {
       debugPrint('[FCM] unregister failed: $e');
     }

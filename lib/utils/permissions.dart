@@ -40,17 +40,17 @@ abstract final class Permissions {
 
   /// Short label for a permission key, for checklists.
   static String label(String key) => switch (key) {
-        customersManage => 'Customers',
-        vehiclesManage => 'Vehicles',
-        jobcardsManage => 'Job cards',
-        quotationsManage => 'Estimates',
-        invoicesManage => 'Bills',
-        paymentsRecord => 'Record payments',
-        expensesManage => 'Expenses',
-        staffManage => 'Staff & team',
-        attendanceManage => 'Attendance',
-        advancesManage => 'Salary advances',
-        settingsManage => 'Garage settings',
-        _ => key,
-      };
+    customersManage => 'Customers',
+    vehiclesManage => 'Vehicles',
+    jobcardsManage => 'Job cards',
+    quotationsManage => 'Estimates',
+    invoicesManage => 'Bills',
+    paymentsRecord => 'Record payments',
+    expensesManage => 'Expenses',
+    staffManage => 'Staff & team',
+    attendanceManage => 'Attendance',
+    advancesManage => 'Salary advances',
+    settingsManage => 'Garage settings',
+    _ => key,
+  };
 }

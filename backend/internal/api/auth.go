@@ -318,6 +318,9 @@ func (s *Server) PurgeDueAccounts(ctx context.Context) int {
 	n := 0
 	for _, id := range ids {
 		garages, err := s.Store.DeleteUserAccount(ctx, id)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
 		if err != nil {
 			slog.Error("account deletion failed", "user", id, "err", err)
 			continue

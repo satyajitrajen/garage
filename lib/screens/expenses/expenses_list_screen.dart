@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
@@ -11,12 +11,14 @@ import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/date_formatter.dart';
+import '../../utils/error_message.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/search_bar_widget.dart';
 import '../../widgets/list_row.dart';
 import 'add_expense_screen.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/garage_refresh.dart';
 
 class ExpensesListScreen extends StatefulWidget {
   const ExpensesListScreen({super.key});
@@ -75,15 +77,24 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
                   context,
                   listen: false,
                 );
-                await provider.deleteExpense(exp.id);
-                if (!ctx.mounted) return;
-                Navigator.pop(ctx);
-                if (!mounted) return;
-                showAppSnackBar(
-                  context,
-                  'Expense "${exp.title}" deleted',
-                  type: SnackBarType.error,
-                );
+                try {
+                  await provider.deleteExpense(exp.id);
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (!mounted) return;
+                  showAppSnackBar(
+                    context,
+                    'Expense "${exp.title}" deleted',
+                    type: SnackBarType.error,
+                  );
+                } catch (e) {
+                  if (!ctx.mounted) return;
+                  showAppSnackBar(
+                    ctx,
+                    errorMessage(e),
+                    type: SnackBarType.error,
+                  );
+                }
               },
               child: const Text('Delete'),
             ),
@@ -97,8 +108,9 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
   Widget build(BuildContext context) {
     final provider = Provider.of<GarageProvider>(context);
     final expenses = provider.expenses.where((e) {
-      if (_selectedCategory != null && e.category != _selectedCategory)
+      if (_selectedCategory != null && e.category != _selectedCategory) {
         return false;
+      }
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.toLowerCase().trim();
         final titleMatches = e.title.toLowerCase().contains(q);
@@ -115,7 +127,7 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
       appBar: AppBar(
         title: Text(
           'Garage Expenses',
-          style: GoogleFonts.poppins(
+          style: AppFonts.body(
             fontSize: AppText.title,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.3,
@@ -153,7 +165,7 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
                     children: [
                       Text(
                         'This Month Expenses',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           color: palette.textSecondary,
                           fontSize: AppText.label,
                           fontWeight: FontWeight.w500,
@@ -162,7 +174,7 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
                       const SizedBox(height: 4),
                       Text(
                         CurrencyFormatter.format(provider.thisMonthExpenses),
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.headline,
                           fontWeight: FontWeight.w700,
                           color: palette.textPrimary,
@@ -183,7 +195,7 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
                       children: [
                         Text(
                           'Today\'s Expenses',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             color: palette.textSecondary,
                             fontSize: AppText.label,
                             fontWeight: FontWeight.w500,
@@ -192,7 +204,7 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
                         const SizedBox(height: 4),
                         Text(
                           CurrencyFormatter.format(provider.todayExpenses),
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.headline,
                             fontWeight: FontWeight.w700,
                             color: palette.textPrimary,
@@ -273,40 +285,43 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
 
           // Expenses List
           Expanded(
-            child: expenses.isEmpty
-                ? EmptyStateWidget(
-                    icon: Icons.account_balance_wallet_outlined,
-                    title: 'No Expenses Found',
-                    description: _selectedCategory != null
-                        ? 'No expenses logged under "${_selectedCategory!.displayName}".'
-                        : 'No expenses recorded in this period.',
-                    buttonText: 'Add First Expense',
-                    onButtonPressed: _openAddExpense,
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.only(top: 8, bottom: 120),
-                    itemCount: expenses.length,
-                    separatorBuilder: (_, _) => const RowDivider(),
-                    itemBuilder: (context, index) {
-                      final exp = expenses[index];
-                      return ListRow(
-                        title: exp.title,
-                        subtitle: [
-                          exp.category.displayName,
-                          exp.vendorName,
-                        ].whereType<String>().join(' · '),
-                        detail:
-                            '${AppDateFormatter.formatDate(exp.expenseDate)} · ${exp.paymentMode.shortName}',
-                        trailingTop: RowAmount(
-                          CurrencyFormatter.format(exp.amount),
-                        ),
-                        // Tap edits; delete lives behind a long press with a
-                        // confirmation so it is never one stray tap away.
-                        onTap: () => _openEditExpense(exp),
-                        onLongPress: () => _confirmDeleteExpense(exp),
-                      );
-                    },
-                  ),
+            child: GarageRefresh(
+              child: expenses.isEmpty
+                  ? EmptyStateWidget(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: 'No Expenses Found',
+                      description: _selectedCategory != null
+                          ? 'No expenses logged under "${_selectedCategory!.displayName}".'
+                          : 'No expenses recorded yet.',
+                      buttonText: 'Add First Expense',
+                      onButtonPressed: _openAddExpense,
+                    )
+                  : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.only(top: 8, bottom: 120),
+                      itemCount: expenses.length,
+                      separatorBuilder: (_, _) => const RowDivider(),
+                      itemBuilder: (context, index) {
+                        final exp = expenses[index];
+                        return ListRow(
+                          title: exp.title,
+                          subtitle: [
+                            exp.category.displayName,
+                            exp.vendorName,
+                          ].whereType<String>().join(' · '),
+                          detail:
+                              '${AppDateFormatter.formatDate(exp.expenseDate)} · ${exp.paymentMode.shortName}',
+                          trailingTop: RowAmount(
+                            CurrencyFormatter.format(exp.amount),
+                          ),
+                          // Tap edits; delete lives behind a long press with a
+                          // confirmation so it is never one stray tap away.
+                          onTap: () => _openEditExpense(exp),
+                          onLongPress: () => _confirmDeleteExpense(exp),
+                        );
+                      },
+                    ),
+            ),
           ),
         ],
       ),

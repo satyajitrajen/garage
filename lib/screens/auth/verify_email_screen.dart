@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/api/api_exception.dart';
@@ -67,8 +67,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     try {
       await context.read<AuthProvider>().verify(token: _token.text);
       if (!mounted) return;
-      showAppSnackBar(context, 'Email verified. Please sign in.');
-      Navigator.pop(context);
+      // No pop needed: AppGate re-checks verification on notifyListeners
+      // and returns to the main app once this is true.
+      showAppSnackBar(context, 'Email verified.');
     } on ApiException catch (e) {
       if (!mounted) return;
       showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
@@ -100,7 +101,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                   children: [
                     Text(
                       'Verify your email',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                       ),
@@ -108,7 +109,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                     const SizedBox(height: 6),
                     Text(
                       'We sent a link after registration. Paste the token here or resend the email.',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.body,
                         color: Theme.of(context).hintColor,
                       ),
@@ -143,6 +144,16 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                     FilledButton(
                       onPressed: auth.isBusy ? null : _confirm,
                       child: const Text('Confirm verification'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () async {
+                        // Escape hatch: if verification emails never arrive
+                        // (dev mail setup, spam filter), sign out and try
+                        // another address from the Login screen.
+                        await context.read<AuthProvider>().logout();
+                      },
+                      child: const Text('Sign out'),
                     ),
                   ],
                 ),

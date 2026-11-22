@@ -39,8 +39,10 @@ class GroupedDigitsInputFormatter extends TextInputFormatter {
     final formatted = groupDigits(value);
     // Keep the caret after the same number of digits it was after.
     final cursor = newValue.selection.end.clamp(0, newValue.text.length);
-    final digitsBefore =
-        newValue.text.substring(0, cursor).replaceAll(',', '').length;
+    final digitsBefore = newValue.text
+        .substring(0, cursor)
+        .replaceAll(',', '')
+        .length;
     var offset = formatted.length;
     var seen = 0;
     for (var i = 0; i < formatted.length; i++) {

@@ -18,6 +18,19 @@ import '../utils/error_message.dart';
 /// Thrown by [GarageProvider.quickServiceCheckout] when the job card was
 /// created but billing it failed. Callers retry with [jobCard] so the retry
 /// bills the same walk-in instead of opening a second job card.
+/// The new document was saved, but the estimate status did not flip.
+/// Callers must not create another document for the same estimate.
+class ConversionPartialException implements Exception {
+  ConversionPartialException(this.message, {this.invoiceId, this.jobCardId});
+
+  final String message;
+  final String? invoiceId;
+  final String? jobCardId;
+
+  @override
+  String toString() => message;
+}
+
 class QuickServiceBillingException implements Exception {
   QuickServiceBillingException(this.jobCard, this.cause);
 
@@ -45,6 +58,9 @@ class GarageProvider extends ChangeNotifier {
 
   bool _isLoading = true;
   String? _loadError;
+  int _fetchGen = 0;
+  final Set<String> _billedQuoteIds = {};
+  final Set<String> _jobbedQuoteIds = {};
   GarageProfile? _profile;
   AppConfig? _config;
 
@@ -81,12 +97,19 @@ class GarageProvider extends ChangeNotifier {
   AppConfig get config =>
       _config ?? (throw StateError('config accessed before load completed'));
 
+  /// GST rate pre-filled on new bill lines. A garage without a GSTIN can't
+  /// legally charge GST, so new lines default to 0% until one is added in
+  /// Garage settings; the configured rate is still offered in the pickers.
+  double get defaultBillTaxPercent =>
+      profile.gstin.trim().isEmpty ? 0 : config.defaultTaxPercent;
+
   Future<void> load() => _fetchAll(showLoading: true);
 
   /// Re-fetches without toggling isLoading (pull-to-refresh keeps content).
   Future<void> refresh() => _fetchAll(showLoading: false);
 
   Future<void> _fetchAll({required bool showLoading}) async {
+    final gen = ++_fetchGen;
     if (showLoading) {
       _isLoading = true;
       _loadError = null;
@@ -107,6 +130,7 @@ class GarageProvider extends ChangeNotifier {
         _unlessForbidden(_repo.fetchSalaryAdvances()),
         _repo.fetchCatalog(),
       ]);
+      if (gen != _fetchGen) return;
       _profile = results[0] as GarageProfile;
       _config = normalizeConfig(results[1] as AppConfig);
       _customers = results[2] as List<Customer>;
@@ -122,20 +146,25 @@ class GarageProvider extends ChangeNotifier {
       _payments = [for (final inv in _invoices) ...inv.payments];
       _loadError = null;
     } catch (e) {
+      if (gen != _fetchGen) return;
       if (showLoading) {
         _loadError = e is ApiException ? e.userMessage : e.toString();
       }
       if (!showLoading) return; // refresh failure: keep old data on screen
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (gen == _fetchGen) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
   /// Persists the invoice-header profile and business config.
   Future<void> updateSettings(GarageProfile profile, AppConfig config) async {
-    final (savedProfile, savedConfig) =
-        await _repo.updateSettings(profile, config);
+    final (savedProfile, savedConfig) = await _repo.updateSettings(
+      profile,
+      config,
+    );
     _profile = savedProfile;
     _config = normalizeConfig(savedConfig);
     notifyListeners();
@@ -193,11 +222,13 @@ class GarageProvider extends ChangeNotifier {
   // -------------------------------------------------------------
   double get todayCollection {
     final now = DateTime.now();
-    return _payments.where((p) {
-      return p.paymentDate.year == now.year &&
-          p.paymentDate.month == now.month &&
-          p.paymentDate.day == now.day;
-    }).fold(0.0, (sum, p) => sum + p.amount);
+    return _payments
+        .where((p) {
+          return p.paymentDate.year == now.year &&
+              p.paymentDate.month == now.month &&
+              p.paymentDate.day == now.day;
+        })
+        .fold(0.0, (sum, p) => sum + p.amount);
   }
 
   double get totalPendingPayments {
@@ -208,36 +239,46 @@ class GarageProvider extends ChangeNotifier {
 
   double get todayExpenses {
     final now = DateTime.now();
-    return _expenses.where((e) {
-      return e.expenseDate.year == now.year &&
-          e.expenseDate.month == now.month &&
-          e.expenseDate.day == now.day;
-    }).fold(0.0, (sum, e) => sum + e.amount);
+    return _expenses
+        .where((e) {
+          return e.expenseDate.year == now.year &&
+              e.expenseDate.month == now.month &&
+              e.expenseDate.day == now.day;
+        })
+        .fold(0.0, (sum, e) => sum + e.amount);
   }
 
   double get thisMonthRevenue {
     final now = DateTime.now();
-    return _payments.where((p) {
-      return p.paymentDate.year == now.year && p.paymentDate.month == now.month;
-    }).fold(0.0, (sum, p) => sum + p.amount);
+    return _payments
+        .where((p) {
+          return p.paymentDate.year == now.year &&
+              p.paymentDate.month == now.month;
+        })
+        .fold(0.0, (sum, p) => sum + p.amount);
   }
 
   double get thisMonthExpenses {
     final now = DateTime.now();
-    return _expenses.where((e) {
-      return e.expenseDate.year == now.year && e.expenseDate.month == now.month;
-    }).fold(0.0, (sum, e) => sum + e.amount);
+    return _expenses
+        .where((e) {
+          return e.expenseDate.year == now.year &&
+              e.expenseDate.month == now.month;
+        })
+        .fold(0.0, (sum, e) => sum + e.amount);
   }
 
   int get activeVehiclesUnderMaintenanceCount {
     return _jobCards.where((jc) {
-      return jc.status != JobStatus.delivered && jc.status != JobStatus.cancelled;
+      return jc.status != JobStatus.delivered &&
+          jc.status != JobStatus.cancelled;
     }).length;
   }
 
   List<JobCard> get activeJobCards {
     return _jobCards.where((jc) {
-      return jc.status != JobStatus.delivered && jc.status != JobStatus.cancelled;
+      return jc.status != JobStatus.delivered &&
+          jc.status != JobStatus.cancelled;
     }).toList();
   }
 
@@ -267,10 +308,15 @@ class GarageProvider extends ChangeNotifier {
       final phoneMatches = c.phone.contains(q);
       // Check if any of customer's vehicles match registration number
       final vehicles = getVehiclesForCustomer(c.id);
-      final vehicleMatches = vehicles.any((v) =>
-          v.registrationNumber.toLowerCase().replaceAll(' ', '').contains(q.replaceAll(' ', '')) ||
-          v.model.toLowerCase().contains(q) ||
-          v.make.toLowerCase().contains(q));
+      final vehicleMatches = vehicles.any(
+        (v) =>
+            v.registrationNumber
+                .toLowerCase()
+                .replaceAll(' ', '')
+                .contains(q.replaceAll(' ', '')) ||
+            v.model.toLowerCase().contains(q) ||
+            v.make.toLowerCase().contains(q),
+      );
 
       return nameMatches || phoneMatches || vehicleMatches;
     }).toList();
@@ -307,7 +353,11 @@ class GarageProvider extends ChangeNotifier {
 
   double getCustomerOutstandingBalance(String customerId) {
     return _invoices
-        .where((inv) => inv.customerId == customerId && inv.status != InvoiceStatus.cancelled)
+        .where(
+          (inv) =>
+              inv.customerId == customerId &&
+              inv.status != InvoiceStatus.cancelled,
+        )
         .fold(0.0, (sum, inv) => sum + inv.balanceDue);
   }
 
@@ -345,12 +395,15 @@ class GarageProvider extends ChangeNotifier {
   }
 
   void _ensureRegistrationFree(Vehicle vehicle) {
-    final existing =
-        vehicleWithRegistration(vehicle.registrationNumber, excludeId: vehicle.id);
+    final existing = vehicleWithRegistration(
+      vehicle.registrationNumber,
+      excludeId: vehicle.id,
+    );
     if (existing != null) {
       final owner = getCustomerById(existing.customerId)?.name;
       throw Exception(
-          'Vehicle ${existing.registrationNumber} already exists${owner == null ? '' : ' (owner: $owner)'}');
+        'Vehicle ${existing.registrationNumber} already exists${owner == null ? '' : ' (owner: $owner)'}',
+      );
     }
   }
 
@@ -395,10 +448,12 @@ class GarageProvider extends ChangeNotifier {
   int visitCountForVehicle(String vehicleId) {
     final jobs = _jobCards.where((jc) => jc.vehicleId == vehicleId).length;
     final directBills = _invoices
-        .where((inv) =>
-            inv.vehicleId == vehicleId &&
-            inv.jobCardId == null &&
-            inv.status != InvoiceStatus.cancelled)
+        .where(
+          (inv) =>
+              inv.vehicleId == vehicleId &&
+              inv.jobCardId == null &&
+              inv.status != InvoiceStatus.cancelled,
+        )
         .length;
     return jobs + directBills;
   }
@@ -435,13 +490,19 @@ class GarageProvider extends ChangeNotifier {
   }
 
   String generateJobCardNumber() => _nextNumber(
-        prefix: 'JC',
-        existingNumbers: _jobCards.map((jc) => jc.jobCardNumber).toList(),
-        firstNumber: 1001,
-      );
+    prefix: 'JC',
+    existingNumbers: _jobCards.map((jc) => jc.jobCardNumber).toList(),
+    firstNumber: 1001,
+  );
 
   Future<JobCard> addJobCard(JobCard jobCard) async {
-    final created = await _repo.createJobCard(jobCard);
+    JobCard created;
+    try {
+      created = await _repo.createJobCard(jobCard);
+    } on ApiException catch (e) {
+      if (!e.isConflict || jobCard.jobCardNumber.isEmpty) rethrow;
+      created = await _repo.createJobCard(jobCard.copyWith(jobCardNumber: ''));
+    }
     _jobCards.insert(0, created);
     notifyListeners();
     return created;
@@ -464,7 +525,9 @@ class GarageProvider extends ChangeNotifier {
   }
 
   Future<JobCard> addOrUpdateItemInJobCard(
-      String jobCardId, MaintenanceItem item) async {
+    String jobCardId,
+    MaintenanceItem item,
+  ) async {
     final updated = await _repo.upsertJobCardItem(jobCardId, item);
     final index = _jobCards.indexWhere((jc) => jc.id == jobCardId);
     if (index != -1) _jobCards[index] = updated;
@@ -484,10 +547,10 @@ class GarageProvider extends ChangeNotifier {
   // QUOTATION / ESTIMATE METHODS
   // -------------------------------------------------------------
   String generateQuotationNumber() => _nextNumber(
-        prefix: 'EST',
-        existingNumbers: _quotations.map((q) => q.quotationNumber).toList(),
-        firstNumber: 1001,
-      );
+    prefix: 'EST',
+    existingNumbers: _quotations.map((q) => q.quotationNumber).toList(),
+    firstNumber: 1001,
+  );
 
   Quotation? getQuotationById(String id) {
     try {
@@ -498,7 +561,15 @@ class GarageProvider extends ChangeNotifier {
   }
 
   Future<Quotation> addQuotation(Quotation quote) async {
-    final created = await _repo.createQuotation(quote);
+    Quotation created;
+    try {
+      created = await _repo.createQuotation(quote);
+    } on ApiException catch (e) {
+      if (!e.isConflict || quote.quotationNumber.isEmpty) rethrow;
+      created = await _repo.createQuotation(
+        quote.copyWith(quotationNumber: ''),
+      );
+    }
     _quotations.insert(0, created);
     notifyListeners();
     return created;
@@ -512,7 +583,10 @@ class GarageProvider extends ChangeNotifier {
     return updated;
   }
 
-  Future<Quotation> updateQuotationStatus(String id, QuotationStatus status) async {
+  Future<Quotation> updateQuotationStatus(
+    String id,
+    QuotationStatus status,
+  ) async {
     final updated = await _repo.updateQuotationStatus(id, status);
     final index = _quotations.indexWhere((q) => q.id == id);
     if (index != -1) _quotations[index] = updated;
@@ -532,9 +606,12 @@ class GarageProvider extends ChangeNotifier {
         _quotations[currentIndex].status != QuotationStatus.approved) {
       throw Exception('Only approved estimates can be converted to a job card');
     }
+    if (_jobbedQuoteIds.contains(quote.id)) {
+      throw Exception('This estimate already has a job card');
+    }
     final jobCard = JobCard(
       id: _uuid.v4(),
-      jobCardNumber: generateJobCardNumber(),
+      jobCardNumber: '',
       customerId: quote.customerId,
       vehicleId: quote.vehicleId,
       customerComplaints: ['Converted from Estimate #${quote.quotationNumber}'],
@@ -543,16 +620,63 @@ class GarageProvider extends ChangeNotifier {
       kmReading: quote.kmReading,
       assignedStaffId: assignedStaffId,
       status: JobStatus.inProgress,
-      promisedDeliveryDate:
-          defaultPromisedDelivery(),
+      promisedDeliveryDate: defaultPromisedDelivery(),
       items: itemsWithDocumentDiscount(quote.items, quote.overallDiscount),
-      supervisorNotes: 'Created from approved estimate ${quote.quotationNumber}',
+      supervisorNotes:
+          'Created from approved estimate ${quote.quotationNumber}',
     );
 
     // Store the repository-created job card (the cache already holds it) so
     // callers see the persisted object, not a local pre-insert copy.
     final created = await addJobCard(jobCard);
-    await updateQuotationStatus(quote.id, QuotationStatus.converted);
+    _jobbedQuoteIds.add(quote.id);
+    try {
+      await updateQuotationStatus(quote.id, QuotationStatus.converted);
+    } catch (_) {
+      throw ConversionPartialException(
+        'Job card ${created.jobCardNumber} was saved, but the estimate was not marked converted.',
+        jobCardId: created.id,
+      );
+    }
+    return created;
+  }
+
+  /// Bills an approved estimate. The invoice number is assigned by the server.
+  /// A second call for the same estimate is refused once the invoice exists,
+  /// even if marking the estimate converted failed.
+  Future<Invoice> convertQuotationToInvoice(Quotation quote) async {
+    if (_billedQuoteIds.contains(quote.id)) {
+      throw Exception('This estimate already has a bill');
+    }
+    final currentIndex = _quotations.indexWhere((q) => q.id == quote.id);
+    if (currentIndex == -1 ||
+        _quotations[currentIndex].status != QuotationStatus.approved) {
+      throw Exception('Only approved estimates can be converted to a bill');
+    }
+    final created = await addInvoice(
+      Invoice(
+        id: _uuid.v4(),
+        invoiceNumber: '',
+        customerId: quote.customerId,
+        vehicleId: quote.vehicleId,
+        kmReading: quote.kmReading,
+        items: List.of(quote.items),
+        discountAmount: quote.overallDiscount,
+        taxPercent: quote.taxPercent,
+        perItemTax: quote.perItemTax,
+        invoiceDate: DateTime.now(),
+        dueDate: DateTime.now().add(Duration(days: config.invoiceDueDays)),
+      ),
+    );
+    _billedQuoteIds.add(quote.id);
+    try {
+      await updateQuotationStatus(quote.id, QuotationStatus.converted);
+    } catch (_) {
+      throw ConversionPartialException(
+        'Bill ${created.invoiceNumber} was saved, but the estimate was not marked converted.',
+        invoiceId: created.id,
+      );
+    }
     return created;
   }
 
@@ -589,7 +713,10 @@ class GarageProvider extends ChangeNotifier {
   static DateTime promisedDeliveryFrom(DateTime now, int hours) {
     const open = 10, close = 19;
     var t = now.add(Duration(hours: hours));
-    if (t.minute != 0 || t.second != 0 || t.millisecond != 0 || t.microsecond != 0) {
+    if (t.minute != 0 ||
+        t.second != 0 ||
+        t.millisecond != 0 ||
+        t.microsecond != 0) {
       t = DateTime(t.year, t.month, t.day, t.hour + 1);
     }
     if (t.hour < open) return DateTime(t.year, t.month, t.day, open);
@@ -600,10 +727,10 @@ class GarageProvider extends ChangeNotifier {
   }
 
   String generateInvoiceNumber() => _nextNumber(
-        prefix: 'INV-${DateTime.now().year}',
-        existingNumbers: _invoices.map((inv) => inv.invoiceNumber).toList(),
-        firstNumber: 1,
-      );
+    prefix: 'INV-${DateTime.now().year}',
+    existingNumbers: _invoices.map((inv) => inv.invoiceNumber).toList(),
+    firstNumber: 1,
+  );
 
   Invoice? getInvoiceById(String id) {
     try {
@@ -615,7 +742,13 @@ class GarageProvider extends ChangeNotifier {
 
   Future<Invoice> addInvoice(Invoice invoice) async {
     _lastSideEffectWarning = null;
-    final created = await _repo.createInvoice(invoice);
+    Invoice created;
+    try {
+      created = await _repo.createInvoice(invoice);
+    } on ApiException catch (e) {
+      if (!e.isConflict || invoice.invoiceNumber.isEmpty) rethrow;
+      created = await _repo.createInvoice(invoice.copyWith(invoiceNumber: ''));
+    }
     _invoices.insert(0, created);
     _payments.insertAll(0, created.payments);
     // The invoice is committed at this point: a failed follow-up side effect
@@ -626,12 +759,14 @@ class GarageProvider extends ChangeNotifier {
       // Update vehicle last serviced date & km
       final vehicle = getVehicleById(created.vehicleId);
       if (vehicle != null) {
-        await updateVehicle(vehicle.copyWith(
-          currentKm: created.kmReading > vehicle.currentKm
-              ? created.kmReading
-              : vehicle.currentKm,
-          lastServiceDate: created.invoiceDate,
-        ));
+        await updateVehicle(
+          vehicle.copyWith(
+            currentKm: created.kmReading > vehicle.currentKm
+                ? created.kmReading
+                : vehicle.currentKm,
+            lastServiceDate: created.invoiceDate,
+          ),
+        );
       }
       // If associated with a job card, mark job card as delivered
       if (created.jobCardId != null) {
@@ -663,14 +798,14 @@ class GarageProvider extends ChangeNotifier {
     }
     final invoice = Invoice(
       id: _uuid.v4(),
-      invoiceNumber: generateInvoiceNumber(),
+      invoiceNumber: '',
       jobCardId: jobCard.id,
       customerId: jobCard.customerId,
       vehicleId: jobCard.vehicleId,
       kmReading: jobCard.kmReading,
       items: List.from(jobCard.items),
       discountAmount: discount,
-      taxPercent: taxPercent ?? config.defaultTaxPercent,
+      taxPercent: taxPercent ?? defaultBillTaxPercent,
       // Job card lines already carry their own GST rates.
       perItemTax: true,
       invoiceDate: DateTime.now(),
@@ -700,20 +835,23 @@ class GarageProvider extends ChangeNotifier {
     if (items.isEmpty) throw Exception('Add at least one service item');
     // A retry after a failed bill passes back the job card the first attempt
     // already created, so the walk-in is never opened twice.
-    final jobCard = existingJobCard ?? await addJobCard(JobCard(
-      id: _uuid.v4(),
-      jobCardNumber: generateJobCardNumber(),
-      customerId: customerId,
-      vehicleId: vehicleId,
-      customerComplaints: const ['Quick service walk-in'],
-      inspectionChecklist: JobCard.uncheckedChecklist,
-      kmReading: kmReading,
-      status: JobStatus.inProgress,
-      promisedDeliveryDate:
-          defaultPromisedDelivery(),
-      items: List.of(items),
-      supervisorNotes: 'Created via Quick Service wizard',
-    ));
+    final jobCard =
+        existingJobCard ??
+        await addJobCard(
+          JobCard(
+            id: _uuid.v4(),
+            jobCardNumber: '',
+            customerId: customerId,
+            vehicleId: vehicleId,
+            customerComplaints: const ['Quick service walk-in'],
+            inspectionChecklist: JobCard.uncheckedChecklist,
+            kmReading: kmReading,
+            status: JobStatus.inProgress,
+            promisedDeliveryDate: defaultPromisedDelivery(),
+            items: List.of(items),
+            supervisorNotes: 'Created via Quick Service wizard',
+          ),
+        );
     // addInvoice marks the job delivered as a side effect (invoice is tied
     // to the job card), so the counter sale is closed out in one pass.
     final Invoice invoice;
@@ -777,7 +915,8 @@ class GarageProvider extends ChangeNotifier {
     const epsilon = 0.01;
     if (amount <= 0 || amount > invoice.balanceDue + epsilon) {
       throw Exception(
-          'Payment amount must be between 0 and ${invoice.balanceDue.toStringAsFixed(2)}');
+        'Payment amount must be between 0 and ${invoice.balanceDue.toStringAsFixed(2)}',
+      );
     }
     // Never record more than the remaining balance.
     final payment = Payment(
@@ -793,7 +932,9 @@ class GarageProvider extends ChangeNotifier {
     );
 
     final saved = await _repo.createPayment(payment);
-    _invoices[i] = _invoices[i].copyWith(payments: [..._invoices[i].payments, saved]);
+    _invoices[i] = _invoices[i].copyWith(
+      payments: [..._invoices[i].payments, saved],
+    );
     _payments.insert(0, saved);
 
     notifyListeners();
@@ -887,8 +1028,9 @@ class GarageProvider extends ChangeNotifier {
 
   AttendanceRecord? getAttendanceForStaffOnDate(String staffId, DateTime date) {
     try {
-      return _attendance
-          .firstWhere((a) => a.staffId == staffId && _sameDay(a.date, date));
+      return _attendance.firstWhere(
+        (a) => a.staffId == staffId && _sameDay(a.date, date),
+      );
     } catch (_) {
       return null;
     }
@@ -911,7 +1053,8 @@ class GarageProvider extends ChangeNotifier {
     final saved = await _repo.saveAttendance(record);
 
     final index = _attendance.indexWhere(
-        (a) => a.staffId == staffId && _sameDay(a.date, normalizedDate));
+      (a) => a.staffId == staffId && _sameDay(a.date, normalizedDate),
+    );
     if (index != -1) {
       _attendance[index] = saved;
     } else {
@@ -925,7 +1068,10 @@ class GarageProvider extends ChangeNotifier {
     for (var s in _staff) {
       if (s.isActive) {
         await markAttendance(
-            staffId: s.id, date: today, status: AttendanceStatus.present);
+          staffId: s.id,
+          date: today,
+          status: AttendanceStatus.present,
+        );
       }
     }
   }
@@ -946,16 +1092,25 @@ class GarageProvider extends ChangeNotifier {
     _salaryAdvances.insert(0, saved);
     notifyListeners();
 
-    // Also record this as a Garage Expense under staff salaries/refreshments
+    // The advance is already stored. A failed expense must not look like
+    // the advance failed, or the next tap records a second one.
     final staffMember = getStaffById(staffId);
-    await addExpense(GarageExpense(
-      id: _uuid.v4(),
-      title: 'Salary Advance - ${staffMember?.name ?? "Staff"}',
-      category: ExpenseCategory.miscellaneous,
-      amount: amount,
-      paymentMode: PaymentMode.cash,
-      notes: reason,
-    ));
+    try {
+      await addExpense(
+        GarageExpense(
+          id: _uuid.v4(),
+          title: 'Salary Advance - ${staffMember?.name ?? "Staff"}',
+          category: ExpenseCategory.miscellaneous,
+          amount: amount,
+          paymentMode: PaymentMode.cash,
+          notes: reason,
+        ),
+      );
+    } catch (_) {
+      _lastSideEffectWarning =
+          'Advance saved, but the cash expense was not recorded';
+      notifyListeners();
+    }
 
     return saved;
   }
@@ -973,7 +1128,8 @@ class GarageProvider extends ChangeNotifier {
     if (staffMember == null) return;
     if (isSalaryDisbursed(staffId, month, year)) {
       throw Exception(
-          'Salary for ${_monthName(month)} $year is already paid to ${staffMember.name}');
+        'Salary for ${_monthName(month)} $year is already paid to ${staffMember.name}',
+      );
     }
 
     // Mark this month's advances as settled in payroll.
@@ -981,15 +1137,18 @@ class GarageProvider extends ChangeNotifier {
       ..clear()
       ..addAll(await _repo.settleSalaryAdvances(staffId, month, year));
 
-    await addExpense(GarageExpense(
-      id: _uuid.v4(),
-      title: 'Salary Paid - ${staffMember.name} (${_monthName(month)} $year)',
-      category: ExpenseCategory.miscellaneous,
-      amount: netPayable,
-      paymentMode: PaymentMode.cash,
-      notes: 'Monthly salary disbursement for ${_monthName(month)} $year '
-          '${_salaryMarker(staffId, month, year)}',
-    ));
+    await addExpense(
+      GarageExpense(
+        id: _uuid.v4(),
+        title: 'Salary Paid - ${staffMember.name} (${_monthName(month)} $year)',
+        category: ExpenseCategory.miscellaneous,
+        amount: netPayable,
+        paymentMode: PaymentMode.cash,
+        notes:
+            'Monthly salary disbursement for ${_monthName(month)} $year '
+            '${_salaryMarker(staffId, month, year)}',
+      ),
+    );
   }
 
   /// Tag stored in the salary expense's notes so a month's payout can be
@@ -1019,13 +1178,27 @@ class GarageProvider extends ChangeNotifier {
 
   String _monthName(int month) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return months[(month - 1).clamp(0, 11)];
   }
 
-  List<SalaryAdvance> getAdvancesForStaff(String staffId, {int? month, int? year}) {
+  List<SalaryAdvance> getAdvancesForStaff(
+    String staffId, {
+    int? month,
+    int? year,
+  }) {
     return _salaryAdvances.where((adv) {
       if (adv.staffId != staffId) return false;
       if (month != null && adv.date.month != month) return false;
@@ -1034,12 +1207,18 @@ class GarageProvider extends ChangeNotifier {
     }).toList();
   }
 
-  Map<String, dynamic> calculateMonthlySalarySummary(String staffId, int month, int year) {
+  Map<String, dynamic> calculateMonthlySalarySummary(
+    String staffId,
+    int month,
+    int year,
+  ) {
     final staffMember = getStaffById(staffId);
     if (staffMember == null) return {};
 
     final monthlyRecords = _attendance.where((a) {
-      return a.staffId == staffId && a.date.month == month && a.date.year == year;
+      return a.staffId == staffId &&
+          a.date.month == month &&
+          a.date.year == year;
     }).toList();
 
     int presentCount = 0;
@@ -1067,14 +1246,18 @@ class GarageProvider extends ChangeNotifier {
     final advances = getAdvancesForStaff(staffId, month: month, year: year);
     final totalAdvances = advances.fold(0.0, (sum, a) => sum + a.amount);
 
-    final workingDays =
-        config.workingDaysPerMonth <= 0 ? 26 : config.workingDaysPerMonth;
+    final workingDays = config.workingDaysPerMonth <= 0
+        ? 26
+        : config.workingDaysPerMonth;
     final dailyRate = staffMember.monthlySalary / workingDays;
     final absentDeduction = absentCount * dailyRate;
     final halfDayDeduction = halfDayCount * (dailyRate / 2);
     final totalDeductions = absentDeduction + halfDayDeduction + totalAdvances;
 
-    final netPayable = (staffMember.monthlySalary - totalDeductions).clamp(0, double.infinity);
+    final netPayable = (staffMember.monthlySalary - totalDeductions).clamp(
+      0,
+      double.infinity,
+    );
 
     return {
       'baseSalary': staffMember.monthlySalary,

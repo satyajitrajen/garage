@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/api/api_exception.dart';
 import '../../providers/auth_provider.dart';
+import '../../theme/app_dimens.dart';
+import '../../theme/app_palette.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/error_message.dart';
+import 'accept_invite_screen.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
@@ -54,7 +57,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final palette = context.palette;
     return Scaffold(
+      backgroundColor: palette.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -68,25 +73,64 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Image.asset(
                       'assets/images/logo.png',
-                      height: 96,
+                      height: 88,
                       semanticLabel: 'NT Garage logo',
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'NT Garage',
+                      'NT GARAGE',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.display(
                         fontSize: AppText.display,
                         fontWeight: FontWeight.w700,
+                        color: palette.primary,
+                        letterSpacing: 0.5,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Sign in to your workshop',
+                      'WORKSHOP, SIMPLIFIED.',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
+                        fontSize: AppText.label,
+                        fontWeight: FontWeight.w600,
+                        color: palette.textSecondary,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Your workshop,\n',
+                            style: AppFonts.display(
+                              fontSize: AppText.headline,
+                              fontWeight: FontWeight.w700,
+                              color: palette.textPrimary,
+                              height: 1.2,
+                            ),
+                          ),
+                          TextSpan(
+                            text: 'at your fingertips.',
+                            style: AppFonts.display(
+                              fontSize: AppText.headline,
+                              fontWeight: FontWeight.w700,
+                              color: palette.primary,
+                              height: 1.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Jobs, bills, customers and payroll in one place.',
+                      textAlign: TextAlign.center,
+                      style: AppFonts.body(
                         fontSize: AppText.body,
-                        color: Theme.of(context).hintColor,
+                        color: palette.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -97,7 +141,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       autofillHints: const [AutofillHints.email],
                       decoration: const InputDecoration(
                         labelText: 'Email',
-                        border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (v) {
@@ -118,7 +161,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       onFieldSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
                         labelText: 'Password',
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           tooltip: _obscure ? 'Show password' : 'Hide password',
@@ -155,73 +197,62 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: const Text('Forgot password?'),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: auth.isBusy ? null : _submit,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: AppDimens.buttonHeight,
+                      child: FilledButton(
+                        onPressed: auth.isBusy ? null : _submit,
                         child: auth.isBusy
-                            ? const SizedBox(
+                            ? SizedBox(
                                 height: 20,
                                 width: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: palette.onPrimary,
                                 ),
                               )
-                            : const Text('Sign in'),
+                            : const Text('SIGN IN'),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Expanded(
-                          child: Divider(
-                            color: Theme.of(
-                              context,
-                            ).hintColor.withValues(alpha: 0.3),
+                        Text(
+                          'New workshop? ',
+                          style: AppFonts.body(
+                            fontSize: AppText.body,
+                            color: palette.textSecondary,
                           ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Text(
-                            'New workshop?',
-                            style: GoogleFonts.poppins(
-                              fontSize: AppText.body,
-                              color: Theme.of(context).hintColor,
-                            ),
+                        TextButton(
+                          onPressed: auth.isBusy
+                              ? null
+                              : () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const RegisterScreen(),
+                                  ),
+                                ),
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                        ),
-                        Expanded(
-                          child: Divider(
-                            color: Theme.of(
-                              context,
-                            ).hintColor.withValues(alpha: 0.3),
-                          ),
+                          child: const Text('Create account'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    OutlinedButton(
+                    TextButton(
                       onPressed: auth.isBusy
                           ? null
                           : () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const RegisterScreen(),
+                                builder: (_) => const AcceptInviteScreen(),
                               ),
                             ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.primary,
-                        shape: const StadiumBorder(),
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 4),
-                        child: Text('Create an account'),
-                      ),
+                      child: const Text('Have an invite?'),
                     ),
                   ],
                 ),

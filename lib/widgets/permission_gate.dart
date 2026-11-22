@@ -50,9 +50,21 @@ bool ensurePermission(BuildContext context, String permission) {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       const SnackBar(
-        content: Text('You do not have permission for this action.'),
+        content: Text('Ask the garage owner for access to this.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
   return false;
+}
+
+/// Snackbar used by locked More-menu rows when a member lacks access.
+void showPermissionDeniedSnackBar(BuildContext context) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      const SnackBar(
+        content: Text('Ask the garage owner for access to this.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
 }

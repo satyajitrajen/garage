@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/api/api_exception.dart';
@@ -138,7 +138,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
       appBar: AppBar(
         title: Text(
           widget.staffToEdit != null ? 'Edit Employee' : 'Add Garage Staff',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
       body: Form(
@@ -206,7 +206,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
               TextFormField(
                 controller: _salaryController,
                 keyboardType: TextInputType.number,
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.title,
                   fontWeight: FontWeight.w700,
                 ),
@@ -221,8 +221,9 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) return 'Enter salary';
                   final num = double.tryParse(val.trim());
-                  if (num == null || num <= 0 || !num.isFinite)
+                  if (num == null || num <= 0 || !num.isFinite) {
                     return 'Invalid salary amount';
+                  }
                   return null;
                 },
               ),

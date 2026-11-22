@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 enum ItemCategory {
   sparePart,
   labour,
@@ -24,6 +26,24 @@ extension ItemCategoryExtension on ItemCategory {
         return 'Custom Item';
     }
   }
+
+  /// Distinct glyph per category so pickers and lists scan at a glance.
+  IconData get icon {
+    switch (this) {
+      case ItemCategory.sparePart:
+        return Icons.settings_rounded;
+      case ItemCategory.labour:
+        return Icons.build_rounded;
+      case ItemCategory.fluids:
+        return Icons.water_drop_rounded;
+      case ItemCategory.tyresBattery:
+        return Icons.battery_charging_full_rounded;
+      case ItemCategory.transportMisc:
+        return Icons.local_shipping_rounded;
+      case ItemCategory.custom:
+        return Icons.edit_note_rounded;
+    }
+  }
 }
 
 /// Tax per GST rate for [items] taxed at their own rates, with a document
@@ -45,7 +65,8 @@ Map<double, double> perItemTaxBreakdown(
     );
   }
   return Map.fromEntries(
-      byRate.entries.toList()..sort((a, b) => a.key.compareTo(b.key)));
+    byRate.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+  );
 }
 
 class MaintenanceItem {

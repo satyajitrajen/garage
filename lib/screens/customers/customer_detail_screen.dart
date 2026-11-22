@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../models/customer.dart';
 import '../../models/invoice.dart';
@@ -11,6 +11,7 @@ import '../../utils/app_snack_bar.dart';
 import '../../utils/contact_actions.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/date_formatter.dart';
+import '../../utils/error_message.dart';
 import '../../widgets/status_badge.dart';
 import 'add_customer_screen.dart';
 import '../vehicles/add_vehicle_dialog.dart';
@@ -103,23 +104,33 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                 foregroundColor: palette.onPrimary,
               ),
               onPressed: () async {
-                Navigator.pop(ctx);
-                final deleted = await provider.deleteCustomer(customer.id);
-                if (!context.mounted) return;
-                if (!deleted) {
+                try {
+                  final deleted = await provider.deleteCustomer(customer.id);
+                  if (!ctx.mounted) return;
+                  if (!deleted) {
+                    showAppSnackBar(
+                      ctx,
+                      'Cannot delete ${customer.name} — customer still has outstanding dues',
+                      type: SnackBarType.error,
+                    );
+                    return;
+                  }
+                  Navigator.pop(ctx);
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
                   showAppSnackBar(
                     context,
-                    'Cannot delete ${customer.name} — customer still has outstanding dues',
+                    'Customer ${customer.name} deleted',
                     type: SnackBarType.error,
                   );
-                  return;
+                } catch (e) {
+                  if (!ctx.mounted) return;
+                  showAppSnackBar(
+                    ctx,
+                    errorMessage(e),
+                    type: SnackBarType.error,
+                  );
                 }
-                Navigator.pop(context);
-                showAppSnackBar(
-                  context,
-                  'Customer ${customer.name} deleted',
-                  type: SnackBarType.error,
-                );
               },
               child: const Text('Delete'),
             ),
@@ -154,15 +165,24 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                 foregroundColor: palette.onPrimary,
               ),
               onPressed: () async {
-                await provider.deleteVehicle(vehicle.id);
-                if (!ctx.mounted) return;
-                Navigator.pop(ctx);
-                if (!mounted) return;
-                showAppSnackBar(
-                  context,
-                  'Vehicle ${vehicle.registrationNumber} deleted',
-                  type: SnackBarType.error,
-                );
+                try {
+                  await provider.deleteVehicle(vehicle.id);
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (!mounted) return;
+                  showAppSnackBar(
+                    context,
+                    'Vehicle ${vehicle.registrationNumber} deleted',
+                    type: SnackBarType.error,
+                  );
+                } catch (e) {
+                  if (!ctx.mounted) return;
+                  showAppSnackBar(
+                    ctx,
+                    errorMessage(e),
+                    type: SnackBarType.error,
+                  );
+                }
               },
               child: const Text('Delete'),
             ),
@@ -207,8 +227,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
           PopupMenuButton<String>(
             tooltip: 'More',
             onSelected: (v) {
-              if (v == 'delete')
+              if (v == 'delete') {
                 _confirmDeleteCustomer(context, provider, customer);
+              }
             },
             itemBuilder: (_) => [
               PopupMenuItem(
@@ -233,7 +254,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
               children: [
                 Text(
                   customer.name,
-                  style: GoogleFonts.poppins(
+                  style: AppFonts.body(
                     fontSize: AppText.headline,
                     fontWeight: FontWeight.w600,
                     color: palette.textPrimary,
@@ -247,7 +268,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                   ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
+                  style: AppFonts.body(
                     fontSize: AppText.caption,
                     color: palette.textSecondary,
                   ),
@@ -295,7 +316,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                       Expanded(
                         child: Text(
                           customer.address!,
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.caption,
                             color: palette.textSecondary,
                           ),
@@ -317,7 +338,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                     ),
                     child: Text(
                       'GSTIN: ${customer.gstin!.trim()}',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.label,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
@@ -340,7 +361,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                       Expanded(
                         child: Text(
                           customer.notes!.trim(),
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.caption,
                             fontStyle: FontStyle.italic,
                             color: palette.textSecondary,
@@ -379,7 +400,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                             const SizedBox(width: 8),
                             Text(
                               'Balance due',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.body,
                                 fontWeight: FontWeight.w600,
                                 color: palette.pending,
@@ -389,7 +410,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                         ),
                         Text(
                           CurrencyFormatter.format(outstandingDues),
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.title,
                             fontWeight: FontWeight.w700,
                             color: palette.pending,
@@ -406,7 +427,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
           // Tabs for Vehicles, Job Cards, and Invoices
           TabBar(
             controller: _tabController,
-            labelStyle: GoogleFonts.poppins(
+            labelStyle: AppFonts.body(
               fontWeight: FontWeight.w600,
               fontSize: AppText.body,
             ),
@@ -453,7 +474,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
             Expanded(
               child: Text(
                 'Vehicles',
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.title,
                   fontWeight: FontWeight.w700,
                 ),
@@ -489,7 +510,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                           v.registrationNumber,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.title,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.5,
@@ -508,7 +529,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                         ),
                         child: Text(
                           v.fuelType.displayName,
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.label,
                             fontWeight: FontWeight.w600,
                             color: palette.primary,
@@ -520,7 +541,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                   const SizedBox(height: 6),
                   Text(
                     v.displayName,
-                    style: GoogleFonts.poppins(
+                    style: AppFonts.body(
                       fontSize: AppText.subtitle,
                       fontWeight: FontWeight.w600,
                     ),
@@ -530,7 +551,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                     children: [
                       Text(
                         '${v.currentKm} km',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.caption,
                           color: palette.textSecondary,
                         ),
@@ -539,7 +560,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                         const SizedBox(width: 12),
                         Text(
                           '${v.year} model',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.caption,
                             color: palette.textSecondary,
                           ),
@@ -564,15 +585,17 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                             );
                           },
                           icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('New job card'),
+                          label: const Text('New job'),
                         ),
                       ),
                       PopupMenuButton<String>(
                         tooltip: 'Vehicle options',
                         onSelected: (choice) {
-                          if (choice == 'edit') _editVehicle(v);
-                          if (choice == 'delete')
+                          if (choice == 'edit') {
+                            _editVehicle(v);
+                          } else if (choice == 'delete') {
                             _confirmDeleteVehicle(context, provider, v);
+                          }
                         },
                         itemBuilder: (_) => [
                           const PopupMenuItem(
@@ -605,7 +628,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
       return Center(
         child: Text(
           'No job cards recorded yet',
-          style: GoogleFonts.poppins(color: palette.textMuted),
+          style: AppFonts.body(color: palette.textMuted),
         ),
       );
     }
@@ -627,11 +650,11 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
             },
             title: Text(
               jc.jobCardNumber,
-              style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+              style: AppFonts.body(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
               AppDateFormatter.formatDate(jc.createdAt),
-              style: GoogleFonts.poppins(fontSize: AppText.caption),
+              style: AppFonts.body(fontSize: AppText.caption),
             ),
             trailing: StatusBadge.fromJobStatus(jc.status),
           ),
@@ -646,7 +669,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
       return Center(
         child: Text(
           'No bills yet',
-          style: GoogleFonts.poppins(color: palette.textMuted),
+          style: AppFonts.body(color: palette.textMuted),
         ),
       );
     }
@@ -668,11 +691,11 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
             },
             title: Text(
               inv.invoiceNumber,
-              style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+              style: AppFonts.body(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
               '${CurrencyFormatter.format(inv.grandTotal)} • ${AppDateFormatter.formatDate(inv.invoiceDate)}',
-              style: GoogleFonts.poppins(fontSize: AppText.caption),
+              style: AppFonts.body(fontSize: AppText.caption),
             ),
             // Same small overdue chip as the invoices list, so a bill past
             // its due date is flagged wherever the invoice appears.
@@ -691,7 +714,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                     ),
                     child: Text(
                       'Overdue',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.micro,
                         fontWeight: FontWeight.w700,
                         color: palette.onPrimary,

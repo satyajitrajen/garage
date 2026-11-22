@@ -2,9 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "backend",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd backend && set -a && . ./.env && set +a && go run ./cmd/server"],
+      "port": 8080
+    },
+    {
       "name": "flutter-web",
       "runtimeExecutable": "flutter",
-      "runtimeArgs": ["run", "-d", "web-server", "--web-port", "5173", "--dart-define=API_BASE_URL=http://localhost:8080"],
+      "runtimeArgs": ["run", "--release", "-d", "web-server", "--web-port", "5173", "--dart-define=API_BASE_URL=http://localhost:8080"],
       "port": 5173
     }
   ]

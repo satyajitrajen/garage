@@ -119,10 +119,8 @@ func (s *Store) CreatePayment(ctx context.Context, invoiceID string, p models.Pa
 		invoiceID, p.CustomerID, p.Amount, p.Mode, p.TransactionRef, p.Notes, p.ReceivedBy))
 }
 
-// RecordPaymentAtomically locks the invoice row, re-checks the balance inside
-// the same transaction that inserts the payment, and returns the saved row.
-// This closes the concurrent-double-pay race where two requests both read
-// Due() > 0 before either inserts.
+// RecordPaymentAtomically locks the invoice row and re-checks the balance
+// in the same transaction that inserts the payment.
 func (s *Store) RecordPaymentAtomically(ctx context.Context, garageID, invoiceID string, p models.Payment) (models.Payment, error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
@@ -233,16 +231,24 @@ func (s *Store) CreateInvoice(ctx context.Context, garageID string, inv models.I
 	return created, tx.Commit(ctx)
 }
 
-// invoice_number and created_at are immutable (convention 9), and
-// cancelled_at is never writable here: cancellation happens only through
-// MarkInvoiceCancelled (POST /invoices/{id}/cancel), so a PUT can never
-// cancel or un-cancel an invoice.
+// UpdateInvoice rewrites the document only while it has no payments and is
+// not cancelled. invoice_number, created_at, and cancelled_at stay put.
 func (s *Store) UpdateInvoice(ctx context.Context, garageID string, inv models.Invoice) (models.Invoice, error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return models.Invoice{}, err
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
+	var money models.InvoiceMoney
+	err = tx.QueryRow(ctx,
+		models.InvoiceMoneySelect+` WHERE i.garage_id = $1 AND i.id = $2 FOR UPDATE OF i`,
+		garageID, inv.ID).Scan(money.ScanTargets()...)
+	if err != nil {
+		return models.Invoice{}, mapPGError(err)
+	}
+	if money.CancelledAt != nil || money.Paid > 0 {
+		return models.Invoice{}, ErrLocked
+	}
 	updated, err := scanInvoice(tx.QueryRow(ctx,
 		`UPDATE invoices SET job_card_id=$3, customer_id=$4, vehicle_id=$5, km_reading=$6,
 		                        discount_amount=$7, tax_percent=$8, invoice_date=$9,
@@ -265,20 +271,41 @@ func (s *Store) UpdateInvoice(ctx context.Context, garageID string, inv models.I
 	return updated, tx.Commit(ctx)
 }
 
-// MarkInvoiceCancelled sets cancelled_at = now(); the WHERE clause refuses
-// already-cancelled rows (the handler checks payments first).
+// MarkInvoiceCancelled sets cancelled_at only when the locked row is still
+// unpaid. A payment that landed after the handler's first read is rejected.
 func (s *Store) MarkInvoiceCancelled(ctx context.Context, garageID, invoiceID string) (models.Invoice, error) {
-	inv, err := scanInvoice(s.Pool.QueryRow(ctx,
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return models.Invoice{}, err
+	}
+	defer tx.Rollback(context.WithoutCancel(ctx))
+	var money models.InvoiceMoney
+	err = tx.QueryRow(ctx,
+		models.InvoiceMoneySelect+` WHERE i.garage_id = $1 AND i.id = $2 FOR UPDATE OF i`,
+		garageID, invoiceID).Scan(money.ScanTargets()...)
+	if err != nil {
+		return models.Invoice{}, mapPGError(err)
+	}
+	if money.CancelledAt != nil {
+		return models.Invoice{}, ErrNotFound
+	}
+	if money.Paid > 0 {
+		return models.Invoice{}, ErrLocked
+	}
+	inv, err := scanInvoice(tx.QueryRow(ctx,
 		`UPDATE invoices SET cancelled_at = now()
 		 WHERE garage_id = $1 AND id = $2 AND cancelled_at IS NULL
 		 RETURNING `+invoiceColumns, garageID, invoiceID))
 	if err != nil {
-		return models.Invoice{}, err
+		return models.Invoice{}, mapPGError(err)
 	}
 	inv.Items, err = s.ItemsOfParent(ctx, "invoice_items", inv.ID)
 	if err != nil {
 		return models.Invoice{}, err
 	}
 	inv.Payments, err = s.PaymentsByInvoice(ctx, inv.ID)
-	return inv, err
+	if err != nil {
+		return models.Invoice{}, err
+	}
+	return inv, tx.Commit(ctx)
 }

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
 import '../../models/staff.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_palette.dart';
+import '../../theme/app_text.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/currency_formatter.dart';
+import '../../utils/error_message.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/list_row.dart';
@@ -15,7 +18,6 @@ import '../../widgets/status_badge.dart';
 import 'add_staff_screen.dart';
 import 'staff_attendance_screen.dart';
 import 'staff_salary_screen.dart';
-import '../../theme/app_text.dart';
 
 class StaffListScreen extends StatelessWidget {
   const StaffListScreen({super.key});
@@ -39,7 +41,7 @@ class StaffListScreen extends StatelessWidget {
             ListTile(
               title: Text(
                 staff.name,
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                style: AppFonts.body(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(staff.role.displayName),
             ),
@@ -111,15 +113,24 @@ class StaffListScreen extends StatelessWidget {
                 foregroundColor: palette.onPrimary,
               ),
               onPressed: () async {
-                await provider.deleteStaff(staff.id);
-                if (!ctx.mounted) return;
-                Navigator.pop(ctx);
-                if (!context.mounted) return;
-                showAppSnackBar(
-                  context,
-                  'Staff member ${staff.name} deleted',
-                  type: SnackBarType.error,
-                );
+                try {
+                  await provider.deleteStaff(staff.id);
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (!context.mounted) return;
+                  showAppSnackBar(
+                    context,
+                    'Staff member ${staff.name} deleted',
+                    type: SnackBarType.error,
+                  );
+                } catch (e) {
+                  if (!ctx.mounted) return;
+                  showAppSnackBar(
+                    ctx,
+                    errorMessage(e),
+                    type: SnackBarType.error,
+                  );
+                }
               },
               child: const Text('Delete'),
             ),
@@ -146,7 +157,7 @@ class StaffListScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           'Staff & Technicians',
-          style: GoogleFonts.poppins(
+          style: AppFonts.body(
             fontSize: AppText.title,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.3,
@@ -180,7 +191,7 @@ class StaffListScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Total Team (${staffMembers.length})',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.label,
                           color: palette.textSecondary,
                         ),
@@ -188,7 +199,7 @@ class StaffListScreen extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         'Payroll: ${CurrencyFormatter.format(totalMonthlyPayroll)}/mo',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.body,
                           fontWeight: FontWeight.w700,
                         ),
@@ -200,24 +211,36 @@ class StaffListScreen extends StatelessWidget {
                 if (staffMembers.any((s) => s.isActive)) ...[
                   const SizedBox(width: 8),
                   Flexible(
-                    child: GradientButton(
-                      onPressed: () async {
-                        await provider.markAllPresentToday();
-                        if (!context.mounted) return;
-                        showAppSnackBar(
-                          context,
-                          'Marked all active staff as Present today!',
-                          type: SnackBarType.success,
-                        );
-                      },
-                      icon: const Icon(Icons.done_all_rounded, size: 16),
-                      label: const Text('Mark All Present'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
+                    child: PermissionGate(
+                      permission: Permissions.attendanceManage,
+                      child: GradientButton(
+                        onPressed: () async {
+                          try {
+                            await provider.markAllPresentToday();
+                            if (!context.mounted) return;
+                            showAppSnackBar(
+                              context,
+                              'Marked all active staff as Present today!',
+                              type: SnackBarType.success,
+                            );
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            showAppSnackBar(
+                              context,
+                              errorMessage(e),
+                              type: SnackBarType.error,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.done_all_rounded, size: 16),
+                        label: const Text('Mark All Present'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        height: 38,
+                        borderRadius: 14,
                       ),
-                      height: 38,
-                      borderRadius: 14,
                     ),
                   ),
                 ],
@@ -233,8 +256,23 @@ class StaffListScreen extends StatelessWidget {
                     title: 'No Staff Registered',
                     description:
                         'Add mechanics, electricians, painters, and helpers to manage workshop jobs.',
-                    buttonText: 'Add First Employee',
-                    onButtonPressed: () => _openAddStaff(context),
+                    // Hide add CTA for attendance-only members (backend allows
+                    // staff list with attendance.manage, but create needs
+                    // staff.manage).
+                    buttonText:
+                        (!context.read<AuthProvider>().isAuthenticated ||
+                            context.read<AuthProvider>().can(
+                              Permissions.staffManage,
+                            ))
+                        ? 'Add First Employee'
+                        : null,
+                    onButtonPressed:
+                        (!context.read<AuthProvider>().isAuthenticated ||
+                            context.read<AuthProvider>().can(
+                              Permissions.staffManage,
+                            ))
+                        ? () => _openAddStaff(context)
+                        : null,
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.only(top: 8, bottom: 120),

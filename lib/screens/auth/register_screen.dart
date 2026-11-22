@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/api/api_exception.dart';
@@ -93,7 +93,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 16),
                     Text(
                       'Your garage, your account',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                       ),
@@ -101,7 +101,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'You will be the owner with full permissions.',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.body,
                         color: Theme.of(context).hintColor,
                       ),

@@ -14,8 +14,10 @@ List<MapEntry<String, double>> gstLines(
   for (final entry in breakdown.entries) {
     if (split) {
       final half = pct(entry.key / 2);
-      lines.add(MapEntry('CGST ($half%)', entry.value / 2));
-      lines.add(MapEntry('SGST ($half%)', entry.value / 2));
+      final paise = (entry.value * 100).round();
+      final cgstPaise = paise ~/ 2;
+      lines.add(MapEntry('CGST ($half%)', cgstPaise / 100));
+      lines.add(MapEntry('SGST ($half%)', (paise - cgstPaise) / 100));
     } else {
       lines.add(MapEntry('GST (${pct(entry.key)}%)', entry.value));
     }

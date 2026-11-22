@@ -19,12 +19,9 @@ import 'api_exception.dart';
 /// Timeouts come from [ApiConfig.timeout]. Bodies are capped server-side at
 /// 1 MiB; this client never sends more than a single document + its items.
 class ApiClient {
-  ApiClient({
-    String? baseUrl,
-    http.Client? httpClient,
-    this.onUnauthorized,
-  })  : baseUrl = (baseUrl ?? ApiConfig.baseUrl).replaceAll(RegExp(r'/+$'), ''),
-        _http = httpClient ?? http.Client();
+  ApiClient({String? baseUrl, http.Client? httpClient, this.onUnauthorized})
+    : baseUrl = (baseUrl ?? ApiConfig.baseUrl).replaceAll(RegExp(r'/+$'), ''),
+      _http = httpClient ?? http.Client();
 
   final String baseUrl;
   final http.Client _http;
@@ -69,8 +66,11 @@ class ApiClient {
     try {
       return jsonDecode(res.body);
     } on FormatException {
-      throw ApiException(res.statusCode, 'invalid_response',
-          'Server returned an unreadable response.');
+      throw ApiException(
+        res.statusCode,
+        'invalid_response',
+        'Server returned an unreadable response.',
+      );
     }
   }
 
@@ -101,8 +101,9 @@ class ApiClient {
   }) async {
     Future<http.Response> attempt() async {
       try {
-        return await call(_headers(withGarage: withGarage))
-            .timeout(ApiConfig.timeout);
+        return await call(
+          _headers(withGarage: withGarage),
+        ).timeout(ApiConfig.timeout);
       } on TimeoutException {
         throw const ApiException(0, 'timeout', 'Request timed out.');
       } catch (e) {
@@ -141,55 +142,87 @@ class ApiClient {
 
   Future<dynamic> post(String path, [Map<String, dynamic>? body]) async {
     final res = await _send(
-      (h) => _http.post(_uri(path),
-          headers: h, body: body == null ? null : jsonEncode(body)),
+      (h) => _http.post(
+        _uri(path),
+        headers: h,
+        body: body == null ? null : jsonEncode(body),
+      ),
     );
     return _handle(res);
   }
 
-  Future<dynamic> postNoGarage(String path, [Map<String, dynamic>? body]) async {
+  Future<dynamic> postNoGarage(
+    String path, [
+    Map<String, dynamic>? body,
+    bool retryOnAuth = true,
+  ]) async {
     final res = await _send(
-      (h) => _http.post(_uri(path),
-          headers: h, body: body == null ? null : jsonEncode(body)),
+      (h) => _http.post(
+        _uri(path),
+        headers: h,
+        body: body == null ? null : jsonEncode(body),
+      ),
       withGarage: false,
+      retryOnAuth: retryOnAuth,
     );
     return _handle(res);
   }
 
   Future<dynamic> put(String path, [Map<String, dynamic>? body]) async {
     final res = await _send(
-      (h) => _http.put(_uri(path),
-          headers: h, body: body == null ? null : jsonEncode(body)),
+      (h) => _http.put(
+        _uri(path),
+        headers: h,
+        body: body == null ? null : jsonEncode(body),
+      ),
     );
     return _handle(res);
   }
 
   Future<dynamic> patch(String path, [Map<String, dynamic>? body]) async {
     final res = await _send(
-      (h) => _http.patch(_uri(path),
-          headers: h, body: body == null ? null : jsonEncode(body)),
+      (h) => _http.patch(
+        _uri(path),
+        headers: h,
+        body: body == null ? null : jsonEncode(body),
+      ),
     );
     return _handle(res);
   }
 
-  Future<dynamic> delete(String path, [Map<String, dynamic>? body]) async {
-    final res = await _send((h) => _http.delete(_uri(path),
-        headers: h, body: body == null ? null : jsonEncode(body)));
+  Future<dynamic> delete(
+    String path, [
+    Map<String, dynamic>? body,
+    bool retryOnAuth = true,
+  ]) async {
+    final res = await _send(
+      (h) => _http.delete(
+        _uri(path),
+        headers: h,
+        body: body == null ? null : jsonEncode(body),
+      ),
+      retryOnAuth: retryOnAuth,
+    );
     return _handle(res);
   }
 
   /// PUTs a raw file body (e.g. a receipt photo); the server sniffs its type.
   Future<dynamic> putBytes(String path, List<int> bytes) async {
-    final res = await _send((h) => _http.put(_uri(path),
+    final res = await _send(
+      (h) => _http.put(
+        _uri(path),
         headers: {...h, 'Content-Type': 'application/octet-stream'},
-        body: bytes));
+        body: bytes,
+      ),
+    );
     return _handle(res);
   }
 
   /// GETs a raw file body (e.g. a receipt photo).
   Future<Uint8List> getBytes(String path) async {
-    final res = await _send((h) => _http.get(_uri(path),
-        headers: {...h, 'Accept': '*/*'}));
+    final res = await _send(
+      (h) => _http.get(_uri(path), headers: {...h, 'Accept': '*/*'}),
+    );
     if (res.statusCode >= 200 && res.statusCode < 300) return res.bodyBytes;
     _throwEnvelope(res);
   }
@@ -197,8 +230,11 @@ class ApiClient {
   /// Raw POST that returns the HTTP status (for endpoints like logout→204).
   Future<int> postStatus(String path, [Map<String, dynamic>? body]) async {
     final res = await _send(
-      (h) => _http.post(_uri(path),
-          headers: h, body: body == null ? null : jsonEncode(body)),
+      (h) => _http.post(
+        _uri(path),
+        headers: h,
+        body: body == null ? null : jsonEncode(body),
+      ),
     );
     if (res.statusCode >= 200 && res.statusCode < 300) return res.statusCode;
     _throwEnvelope(res);

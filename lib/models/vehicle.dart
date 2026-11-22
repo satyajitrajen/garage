@@ -1,10 +1,4 @@
-enum FuelType {
-  petrol,
-  diesel,
-  cng,
-  electric,
-  hybrid,
-}
+enum FuelType { petrol, diesel, cng, electric, hybrid }
 
 extension FuelTypeExtension on FuelType {
   String get displayName {
@@ -56,7 +50,8 @@ class Vehicle {
     this.lastServiceDate,
   }) : createdAt = createdAt ?? DateTime.now();
 
-  String get displayName => '$make $model ${variant != null ? '($variant)' : ''}'.trim();
+  String get displayName =>
+      '$make $model ${variant != null ? '($variant)' : ''}'.trim();
 
   Vehicle copyWith({
     String? id,

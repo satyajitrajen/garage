@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../models/invoice.dart';
 import '../../models/payment.dart';
@@ -159,7 +159,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
               Text(
                 'Payment Received!',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontWeight: FontWeight.w700,
                   fontSize: AppText.headline,
                 ),
@@ -175,7 +175,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     CurrencyFormatter.format(payment.amount),
-                    style: GoogleFonts.poppins(
+                    style: AppFonts.body(
                       fontSize: AppText.display,
                       fontWeight: FontWeight.w700,
                       color: palette.paid,
@@ -185,7 +185,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Paid via ${payment.mode.label}',
-                  style: GoogleFonts.poppins(
+                  style: AppFonts.body(
                     fontSize: AppText.body,
                     fontWeight: FontWeight.w600,
                     color: palette.textSecondary,
@@ -195,7 +195,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'Ref: ${payment.transactionRef}',
-                    style: GoogleFonts.poppins(
+                    style: AppFonts.body(
                       fontSize: AppText.caption,
                       color: palette.textMuted,
                     ),
@@ -210,7 +210,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                     Flexible(
                       child: Text(
                         'Bill:',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.caption,
                           color: palette.textMuted,
                         ),
@@ -221,7 +221,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                       child: Text(
                         invoiceNumber,
                         textAlign: TextAlign.end,
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.caption,
                           fontWeight: FontWeight.w700,
                         ),
@@ -236,7 +236,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                     Flexible(
                       child: Text(
                         'Remaining Due:',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.caption,
                           color: palette.textMuted,
                         ),
@@ -247,7 +247,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                       child: Text(
                         CurrencyFormatter.format(_remainingDueSnapshot),
                         textAlign: TextAlign.end,
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.caption,
                           fontWeight: FontWeight.w700,
                           color: _remainingDueSnapshot > 0
@@ -291,7 +291,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
       appBar: AppBar(
         title: Text(
           'Record Payment / Collection',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
       body: Form(
@@ -306,21 +306,11 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  // A fixed dark slate, not the brand red: a big red card read
-                  // as an error. White text sits on top in both themes.
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF22262B), Color(0xFF3B4148)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  // Palette card in both themes (design-system convention:
+                  // flat, bordered cards instead of per-screen gradients).
+                  color: palette.card,
+                  border: Border.all(color: palette.border),
                   borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,8 +320,8 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                       children: [
                         Text(
                           invoice.invoiceNumber,
-                          style: GoogleFonts.poppins(
-                            color: Colors.white,
+                          style: AppFonts.body(
+                            color: palette.textPrimary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -339,8 +329,8 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                         Expanded(
                           child: Text(
                             '${vehicle?.registrationNumber ?? ""} • ${customer?.name ?? ""}',
-                            style: GoogleFonts.poppins(
-                              color: Colors.white70,
+                            style: AppFonts.body(
+                              color: palette.textSecondary,
                               fontSize: AppText.caption,
                             ),
                             textAlign: TextAlign.end,
@@ -353,18 +343,18 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                     const SizedBox(height: 14),
                     Text(
                       'Outstanding Balance Due',
-                      style: GoogleFonts.poppins(
-                        color: Colors.white70,
+                      style: AppFonts.body(
+                        color: palette.textSecondary,
                         fontSize: AppText.caption,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       CurrencyFormatter.format(invoice.balanceDue),
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.display,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: palette.textPrimary,
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -375,16 +365,15 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                       children: [
                         Text(
                           'Total Bill: ${CurrencyFormatter.format(invoice.grandTotal)}',
-                          style: GoogleFonts.poppins(
-                            color: Colors.white70,
+                          style: AppFonts.body(
+                            color: palette.textSecondary,
                             fontSize: AppText.label,
                           ),
                         ),
                         Text(
                           'Paid So Far: ${CurrencyFormatter.format(invoice.totalPaidAmount)}',
-                          // White on the red card: green on red was unreadable.
-                          style: GoogleFonts.poppins(
-                            color: Colors.white,
+                          style: AppFonts.body(
+                            color: palette.textPrimary,
                             fontSize: AppText.label,
                             fontWeight: FontWeight.w700,
                           ),
@@ -399,7 +388,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
               // Full vs Partial Payment Choice
               Text(
                 'Payment Type',
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.subtitle,
                   fontWeight: FontWeight.w700,
                 ),
@@ -424,7 +413,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                       ),
                       child: Text(
                         'Full Payment (${CurrencyFormatter.format(invoice.balanceDue)})',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontWeight: _isFullPayment
                               ? FontWeight.w700
                               : FontWeight.w500,
@@ -453,7 +442,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                       ),
                       child: Text(
                         'Partial Payment',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontWeight: !_isFullPayment
                               ? FontWeight.w700
                               : FontWeight.w500,
@@ -472,7 +461,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
               TextFormField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.headline,
                   fontWeight: FontWeight.w700,
                 ),
@@ -495,7 +484,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
               // Payment Mode Selector
               Text(
                 'Payment Mode',
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.subtitle,
                   fontWeight: FontWeight.w700,
                 ),

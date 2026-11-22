@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/api/api_exception.dart';
@@ -80,7 +80,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   children: [
                     Text(
                       'Choose a new password',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                       ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -172,46 +172,82 @@ class _PriceListScreenState extends State<PriceListScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 6),
                     itemBuilder: (_, i) {
                       final item = items[i];
-                      return Card(
-                        margin: EdgeInsets.zero,
-                        child: ListTile(
-                          onTap: () => _openForm(item),
-                          title: Text(
-                            item.name,
-                            style: GoogleFonts.poppins(
-                              fontWeight: FontWeight.w600,
-                            ),
+                      // Remove by swiping left or long-pressing, instead of a
+                      // bin icon on every row (easy to hit by accident).
+                      return Dismissible(
+                        key: ValueKey(item.id),
+                        direction: DismissDirection.endToStart,
+                        confirmDismiss: (_) async {
+                          await _delete(item);
+                          // The provider drops the row itself on success.
+                          return false;
+                        },
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          decoration: BoxDecoration(
+                            color: palette.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          subtitle: Text(
-                            [
-                              item.category.displayName,
-                              if (item.partNumber?.isNotEmpty ?? false)
-                                'Part# ${item.partNumber}',
-                            ].join(' · '),
-                            style: GoogleFonts.poppins(
-                              fontSize: AppText.caption,
-                              color: palette.textMuted,
-                            ),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            color: palette.primary,
                           ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${CurrencyFormatter.format(item.unitPrice)}/${item.unit}',
-                                style: GoogleFonts.poppins(
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.primary,
-                                ),
+                        ),
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          child: ListTile(
+                            onTap: () => _openForm(item),
+                            onLongPress: () => _delete(item),
+                            leading: CircleAvatar(
+                              backgroundColor: palette.primary.withValues(
+                                alpha: 0.10,
                               ),
-                              IconButton(
-                                tooltip: 'Remove',
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: palette.textMuted,
-                                ),
-                                onPressed: () => _delete(item),
+                              child: Icon(
+                                item.category.icon,
+                                color: palette.primary,
+                                size: 20,
                               ),
-                            ],
+                            ),
+                            title: Text(
+                              item.name,
+                              style: AppFonts.body(
+                                fontSize: AppText.body,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              [
+                                item.category.displayName,
+                                if (item.partNumber?.isNotEmpty ?? false)
+                                  'Part# ${item.partNumber}',
+                              ].join(' · '),
+                              style: AppFonts.body(
+                                fontSize: AppText.caption,
+                                color: palette.textMuted,
+                              ),
+                            ),
+                            trailing: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  CurrencyFormatter.format(item.unitPrice),
+                                  style: AppFonts.body(
+                                    fontSize: AppText.subtitle,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  'per ${item.unit}',
+                                  style: AppFonts.body(
+                                    fontSize: AppText.caption,
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       );
@@ -246,7 +282,7 @@ class _ItemFormState extends State<_ItemForm> {
       widget.existing?.category ?? ItemCategory.sparePart;
   late double _tax =
       widget.existing?.taxPercent ??
-      context.read<GarageProvider>().config.defaultTaxPercent;
+      context.read<GarageProvider>().defaultBillTaxPercent;
 
   static String _fmt(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
@@ -297,7 +333,7 @@ class _ItemFormState extends State<_ItemForm> {
             children: [
               Text(
                 widget.existing == null ? 'Add item' : 'Edit item',
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.title,
                   fontWeight: FontWeight.w700,
                 ),

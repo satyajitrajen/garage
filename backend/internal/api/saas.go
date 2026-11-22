@@ -214,13 +214,30 @@ func (s *Server) revokeInvite(w http.ResponseWriter, r *http.Request) {
 // GET /api/doc-numbers/next?kind=jobcard|quotation|invoice → server number.
 func (s *Server) nextDocNumber(w http.ResponseWriter, r *http.Request) {
 	kind := r.URL.Query().Get("kind")
-	if kind == "" {
-		httputil.Error(w, 400, "invalid_request", "kind is required")
+	perm := map[string]string{
+		"jobcard":   "jobcards.manage",
+		"quotation": "quotations.manage",
+		"invoice":   "invoices.manage",
+	}[kind]
+	if perm == "" {
+		httputil.Error(w, 400, "invalid_request", "kind must be jobcard, quotation or invoice")
+		return
+	}
+	if !auth.HasPermission(r.Context(), perm) {
+		httputil.Error(w, 403, "forbidden", "missing permission")
+		return
+	}
+	if ok, state := s.Store.Writable(r.Context(), auth.GarageID(r.Context())); !ok {
+		msg := "subscription " + state + "; renew to continue"
+		if state == "trial_expired" {
+			msg = "trial expired; subscribe to continue"
+		}
+		httputil.Error(w, 402, "payment_required", msg)
 		return
 	}
 	num, err := s.Store.NextDocNumber(r.Context(), auth.GarageID(r.Context()), kind)
 	if err != nil {
-		httputil.Error(w, 400, "invalid_request", "kind must be jobcard, quotation or invoice")
+		httputil.Error(w, 500, "internal", "could not assign document number")
 		return
 	}
 	httputil.JSON(w, 200, map[string]string{"number": num})

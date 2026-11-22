@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -93,6 +94,50 @@ func (s *Store) Writable(ctx context.Context, garageID string) (bool, string) {
 		return false, st.SubscriptionStatus
 	}
 	return true, st.SubscriptionStatus
+}
+
+// AssertPlanLimit returns ErrLocked when the garage is at the seeded cap
+// for key ("invoices_per_month" or "staff"). A missing or zero cap does not block.
+func (s *Store) AssertPlanLimit(ctx context.Context, garageID, key string) error {
+	var raw []byte
+	err := s.Pool.QueryRow(ctx,
+		`SELECT p.limits FROM subscriptions sub
+		 JOIN plans p ON p.code = sub.plan_code
+		 WHERE sub.garage_id = $1`, garageID).Scan(&raw)
+	if errors.Is(mapPGError(err), ErrNotFound) || len(raw) == 0 {
+		return nil
+	}
+	if err != nil {
+		return mapPGError(err)
+	}
+	var limits map[string]float64
+	if json.Unmarshal(raw, &limits) != nil {
+		return nil
+	}
+	limit := int(limits[key])
+	if limit <= 0 {
+		return nil
+	}
+	var n int
+	switch key {
+	case "invoices_per_month":
+		err = s.Pool.QueryRow(ctx,
+			`SELECT count(*) FROM invoices
+			 WHERE garage_id = $1 AND created_at >= date_trunc('month', now())`, garageID).Scan(&n)
+	case "staff":
+		err = s.Pool.QueryRow(ctx,
+			`SELECT count(*) FROM memberships
+			 WHERE garage_id = $1 AND role <> 'owner'`, garageID).Scan(&n)
+	default:
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if n >= limit {
+		return ErrLocked
+	}
+	return nil
 }
 
 // Audit inserts a best-effort audit row; callers ignore errors.

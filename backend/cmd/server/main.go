@@ -85,6 +85,10 @@ func main() {
 		Mail:     sender,
 		Notifier: notifier,
 	}
+	if err := server.Store.SeedUnseededCatalogs(ctx); err != nil {
+		logger.Error("catalog seed failed", "err", err)
+		os.Exit(1)
+	}
 	handler := api.NewRouterWithOrigins(server, cfg.AllowedOrigins)
 	// Deletes accounts whose 7-day deletion grace period has ended.
 	go server.RunAccountPurger(ctx)

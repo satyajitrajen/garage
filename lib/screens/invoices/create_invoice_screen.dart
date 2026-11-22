@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/customer.dart';
@@ -93,7 +93,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
     if (discount < 0 || discount > gross) {
       showAppSnackBar(
         context,
-        'Discount must be between 0 and ${CurrencyFormatter.format(gross)}',
+        'Discount must be between 0 and ${CurrencyFormatter.formatBill(gross)}',
         type: SnackBarType.error,
       );
       return;
@@ -103,7 +103,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
 
     final invoice = Invoice(
       id: const Uuid().v4(),
-      invoiceNumber: provider.generateInvoiceNumber(),
+      invoiceNumber: '',
       customerId: widget.customer.id,
       vehicleId: widget.vehicle.id,
       kmReading:
@@ -180,7 +180,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
       appBar: AppBar(
         title: Text(
           'New Bill',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
       body: Form(
@@ -221,7 +221,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                         children: [
                           Text(
                             widget.customer.name,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.title,
                               fontWeight: FontWeight.w700,
                             ),
@@ -229,7 +229,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                           const SizedBox(height: 2),
                           Text(
                             '${widget.vehicle.displayName} (${widget.vehicle.registrationNumber})',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.body,
                               color: palette.textSecondary,
                             ),
@@ -249,7 +249,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                   Expanded(
                     child: Text(
                       'Bill Line Items (${_items.length})',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                       ),
@@ -279,14 +279,14 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                     child: ListTile(
                       title: Text(
                         item.name,
-                        style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                        style: AppFonts.body(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
-                        '${formatQuantity(item.quantity)} ${item.unit} @ ${CurrencyFormatter.format(item.unitPrice)}',
+                        '${formatQuantity(item.quantity)} ${item.unit} @ ${CurrencyFormatter.formatBill(item.unitPrice)}',
                       ),
                       trailing: Text(
-                        CurrencyFormatter.format(item.totalAmount),
-                        style: GoogleFonts.poppins(
+                        CurrencyFormatter.formatBill(item.totalAmount),
+                        style: AppFonts.body(
                           fontWeight: FontWeight.w700,
                           color: palette.primary,
                         ),
@@ -343,20 +343,20 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                   children: [
                     _buildRow(
                       'Parts',
-                      CurrencyFormatter.format(partsSubtotal),
+                      CurrencyFormatter.formatBill(partsSubtotal),
                       palette,
                     ),
                     const SizedBox(height: 4),
                     _buildRow(
                       'Labour',
-                      CurrencyFormatter.format(labourSubtotal),
+                      CurrencyFormatter.formatBill(labourSubtotal),
                       palette,
                     ),
                     const SizedBox(height: 4),
                     if (discount > 0) ...[
                       _buildRow(
                         'Discount:',
-                        '- ${CurrencyFormatter.format(discount)}',
+                        '- ${CurrencyFormatter.formatBill(discount)}',
                         palette,
                         color: palette.paid,
                       ),
@@ -365,7 +365,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                     for (final line in gstLines(draft.taxBreakdown)) ...[
                       _buildRow(
                         '${line.key}:',
-                        CurrencyFormatter.format(line.value),
+                        CurrencyFormatter.formatBill(line.value),
                         palette,
                       ),
                       const SizedBox(height: 4),
@@ -377,7 +377,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                         Expanded(
                           child: Text(
                             'Net Payable Total:',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.title,
                               fontWeight: FontWeight.w700,
                             ),
@@ -387,8 +387,8 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            CurrencyFormatter.format(grandTotal),
-                            style: GoogleFonts.poppins(
+                            CurrencyFormatter.formatBill(grandTotal),
+                            style: AppFonts.body(
                               fontSize: AppText.headline,
                               fontWeight: FontWeight.w700,
                               color: palette.primary,
@@ -434,7 +434,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
         Expanded(
           child: Text(
             label,
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.caption,
               color: palette.textSecondary,
             ),
@@ -443,7 +443,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
         const SizedBox(width: 8),
         Text(
           value,
-          style: GoogleFonts.poppins(
+          style: AppFonts.body(
             fontSize: AppText.body,
             fontWeight: FontWeight.w600,
             color: color ?? palette.textPrimary,

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../models/staff.dart';
 import '../../providers/garage_provider.dart';
@@ -10,6 +10,8 @@ import '../../utils/currency_formatter.dart';
 import '../../utils/date_formatter.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
+import '../../utils/permissions.dart';
+import '../../providers/auth_provider.dart';
 
 class StaffSalaryScreen extends StatefulWidget {
   final Staff staff;
@@ -46,7 +48,10 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
     super.dispose();
   }
 
+  bool _givingAdvance = false;
+
   Future<void> _giveAdvance() async {
+    if (_givingAdvance) return;
     final amount = double.tryParse(_advanceAmountController.text.trim()) ?? 0.0;
     if (amount <= 0) {
       showAppSnackBar(
@@ -58,24 +63,59 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
     }
 
     final provider = Provider.of<GarageProvider>(context, listen: false);
-    await provider.addSalaryAdvance(
-      staffId: widget.staff.id,
-      amount: amount,
-      reason: _advanceReasonController.text.trim().isEmpty
-          ? null
-          : _advanceReasonController.text.trim(),
-    );
-    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    if (auth.isAuthenticated) {
+      if (!auth.can(Permissions.advancesManage)) {
+        showAppSnackBar(
+          context,
+          'Ask the garage owner for salary advances access.',
+          type: SnackBarType.error,
+        );
+        return;
+      }
+      // Disbursing an advance also writes an expense row.
+      if (!auth.can(Permissions.expensesManage)) {
+        showAppSnackBar(
+          context,
+          'Recording an advance also needs Expenses access. Ask the owner.',
+          type: SnackBarType.error,
+        );
+        return;
+      }
+    }
+    setState(() => _givingAdvance = true);
+    try {
+      await provider.addSalaryAdvance(
+        staffId: widget.staff.id,
+        amount: amount,
+        reason: _advanceReasonController.text.trim().isEmpty
+            ? null
+            : _advanceReasonController.text.trim(),
+      );
+      if (!mounted) return;
 
-    _advanceAmountController.clear();
-    _advanceReasonController.clear();
-    Navigator.pop(context);
+      _advanceAmountController.clear();
+      _advanceReasonController.clear();
+      Navigator.pop(context);
 
-    showAppSnackBar(
-      context,
-      'Salary advance of ${CurrencyFormatter.format(amount)} recorded for ${widget.staff.name}!',
-      type: SnackBarType.success,
-    );
+      showAppSnackBar(
+        context,
+        'Salary advance of ${CurrencyFormatter.format(amount)} recorded for ${widget.staff.name}!',
+        type: SnackBarType.success,
+      );
+      if (provider.sideEffectWarning != null) {
+        showAppSnackBar(
+          context,
+          provider.sideEffectWarning!,
+          type: SnackBarType.info,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+    } finally {
+      if (mounted) setState(() => _givingAdvance = false);
+    }
   }
 
   Future<void> _disburse(double netPayable) async {
@@ -112,7 +152,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
         return AlertDialog(
           title: Text(
             'Record Salary Advance',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+            style: AppFonts.body(fontWeight: FontWeight.w700),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -120,7 +160,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
               children: [
                 Text(
                   'Advance loan given to ${widget.staff.name}. This will be auto-deducted from monthly salary payout.',
-                  style: GoogleFonts.poppins(
+                  style: AppFonts.body(
                     fontSize: AppText.caption,
                     color: palette.textSecondary,
                   ),
@@ -192,7 +232,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
       appBar: AppBar(
         title: Text(
           '${widget.staff.name} - Payroll',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
@@ -227,7 +267,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                           children: [
                             Text(
                               'MONTHLY PAYSLIP',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 fontWeight: FontWeight.w700,
                                 color: palette.primary,
@@ -255,7 +295,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                                     AppDateFormatter.formatMonthYear(
                                       _selectedMonth,
                                     ),
-                                    style: GoogleFonts.poppins(
+                                    style: AppFonts.body(
                                       fontSize: AppText.title,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -281,23 +321,25 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.primary.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          widget.staff.role.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            fontSize: AppText.label,
-                            fontWeight: FontWeight.w700,
-                            color: palette.primary,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.primary.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            widget.staff.role.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.body(
+                              fontSize: AppText.label,
+                              fontWeight: FontWeight.w700,
+                              color: palette.primary,
+                            ),
                           ),
                         ),
                       ),
@@ -334,7 +376,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                   // Earnings & Deductions Breakdown
                   Text(
                     'Earnings & Allowances',
-                    style: GoogleFonts.poppins(
+                    style: AppFonts.body(
                       fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                     ),
@@ -348,7 +390,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
 
                   Text(
                     'Deductions & Advances',
-                    style: GoogleFonts.poppins(
+                    style: AppFonts.body(
                       fontSize: AppText.body,
                       fontWeight: FontWeight.w700,
                       color: palette.pending,
@@ -388,7 +430,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                       Expanded(
                         child: Text(
                           'Net Salary Payout:',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.title,
                             fontWeight: FontWeight.w700,
                           ),
@@ -400,7 +442,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             CurrencyFormatter.format(netPayable),
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.display,
                               fontWeight: FontWeight.w700,
                               color: palette.paid,
@@ -432,7 +474,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                       Expanded(
                         child: Text(
                           'Salary Advances Log',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.subtitle,
                             fontWeight: FontWeight.w700,
                           ),
@@ -449,7 +491,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                     const SizedBox(height: 8),
                     Text(
                       'No advances given in ${AppDateFormatter.formatMonthYear(_selectedMonth)}',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.caption,
                         color: palette.textMuted,
                       ),
@@ -468,7 +510,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                                 children: [
                                   Text(
                                     AppDateFormatter.formatDate(adv.date),
-                                    style: GoogleFonts.poppins(
+                                    style: AppFonts.body(
                                       fontSize: AppText.caption,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -476,7 +518,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                                   if (adv.reason != null)
                                     Text(
                                       adv.reason!,
-                                      style: GoogleFonts.poppins(
+                                      style: AppFonts.body(
                                         fontSize: AppText.label,
                                         color: palette.textMuted,
                                       ),
@@ -485,12 +527,15 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              CurrencyFormatter.format(adv.amount),
-                              style: GoogleFonts.poppins(
-                                fontSize: AppText.body,
-                                fontWeight: FontWeight.w700,
-                                color: palette.pending,
+                            Flexible(
+                              child: Text(
+                                CurrencyFormatter.format(adv.amount),
+                                textAlign: TextAlign.end,
+                                style: AppFonts.body(
+                                  fontSize: AppText.body,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.pending,
+                                ),
                               ),
                             ),
                           ],
@@ -564,7 +609,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
         children: [
           Text(
             count,
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.subtitle,
               fontWeight: FontWeight.w700,
               color: color,
@@ -572,7 +617,7 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
           ),
           Text(
             label,
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.label,
               fontWeight: FontWeight.w600,
             ),
@@ -596,19 +641,22 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
           Expanded(
             child: Text(
               label,
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.body,
                 color: palette.textSecondary,
               ),
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            val,
-            style: GoogleFonts.poppins(
-              fontSize: AppText.body,
-              fontWeight: FontWeight.w700,
-              color: isDeduction ? palette.pending : palette.textPrimary,
+          Flexible(
+            child: Text(
+              val,
+              textAlign: TextAlign.end,
+              style: AppFonts.body(
+                fontSize: AppText.body,
+                fontWeight: FontWeight.w700,
+                color: isDeduction ? palette.pending : palette.textPrimary,
+              ),
             ),
           ),
         ],

@@ -49,7 +49,9 @@ class ApiGarageRepository implements GarageRepository {
   /// don't page ignore the params and answer with the legacy `{items}` shape
   /// (no `total`), which is the complete list.
   Future<List<T>> _fetchAll<T>(
-      String path, T Function(Map<String, dynamic>) fromJson) async {
+    String path,
+    T Function(Map<String, dynamic>) fromJson,
+  ) async {
     final all = <T>[];
     var offset = 0;
     while (true) {
@@ -62,14 +64,11 @@ class ApiGarageRepository implements GarageRepository {
     }
   }
 
-  List<T> _items<T>(
-      dynamic json, T Function(Map<String, dynamic>) fromJson) {
+  List<T> _items<T>(dynamic json, T Function(Map<String, dynamic>) fromJson) {
     if (json is Map<String, dynamic>) {
       final raw = json['items'];
       if (raw is List) {
-        return [
-          for (final e in raw) fromJson(e as Map<String, dynamic>)
-        ];
+        return [for (final e in raw) fromJson(e as Map<String, dynamic>)];
       }
     }
     return <T>[];
@@ -101,11 +100,15 @@ class ApiGarageRepository implements GarageRepository {
   /// all 8 profile fields are always sent.
   @override
   Future<(GarageProfile, AppConfig)> updateSettings(
-      GarageProfile profile, AppConfig config) async {
-    final json = await _api.patch('/api/garages/$_garageId/settings', {
-      'profile': profileToJson(profile),
-      ...configToPatchJson(config),
-    }) as Map<String, dynamic>;
+    GarageProfile profile,
+    AppConfig config,
+  ) async {
+    final json =
+        await _api.patch('/api/garages/$_garageId/settings', {
+              'profile': profileToJson(profile),
+              ...configToPatchJson(config),
+            })
+            as Map<String, dynamic>;
     return (
       profileFromJson(json['profile'] as Map<String, dynamic>),
       appConfigFromSettings(json),
@@ -120,27 +123,27 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<Customer> createCustomer(Customer customer) async {
-    final json = await _api.post(
-        '/api/customers', customerToJson(customer)) as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/customers', customerToJson(customer))
+            as Map<String, dynamic>;
     return customerFromJson(json);
   }
 
   @override
   Future<Customer> updateCustomer(Customer customer) async {
-    final json = await _api.put('/api/customers/${customer.id}',
-        customerToJson(customer)) as Map<String, dynamic>;
+    final json =
+        await _api.put(
+              '/api/customers/${customer.id}',
+              customerToJson(customer),
+            )
+            as Map<String, dynamic>;
     return customerFromJson(json);
   }
 
   @override
   Future<bool> deleteCustomer(String customerId) async {
-    try {
-      await _api.delete('/api/customers/$customerId');
-      return true;
-    } on ApiException catch (e) {
-      if (e.isConflict) return false;
-      rethrow;
-    }
+    await _api.delete('/api/customers/$customerId');
+    return true;
   }
 
   // ---------- Vehicles ----------
@@ -151,15 +154,17 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<Vehicle> createVehicle(Vehicle vehicle) async {
-    final json = await _api.post(
-        '/api/vehicles', vehicleToJson(vehicle)) as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/vehicles', vehicleToJson(vehicle))
+            as Map<String, dynamic>;
     return vehicleFromJson(json);
   }
 
   @override
   Future<Vehicle> updateVehicle(Vehicle vehicle) async {
-    final json = await _api.put('/api/vehicles/${vehicle.id}',
-        vehicleToJson(vehicle)) as Map<String, dynamic>;
+    final json =
+        await _api.put('/api/vehicles/${vehicle.id}', vehicleToJson(vehicle))
+            as Map<String, dynamic>;
     return vehicleFromJson(json);
   }
 
@@ -176,15 +181,17 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<Staff> createStaff(Staff staff) async {
-    final json = await _api.post('/api/staff', staffToJson(staff))
-        as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/staff', staffToJson(staff))
+            as Map<String, dynamic>;
     return staffFromJson(json);
   }
 
   @override
   Future<Staff> updateStaff(Staff staff) async {
-    final json = await _api.put('/api/staff/${staff.id}', staffToJson(staff))
-        as Map<String, dynamic>;
+    final json =
+        await _api.put('/api/staff/${staff.id}', staffToJson(staff))
+            as Map<String, dynamic>;
     return staffFromJson(json);
   }
 
@@ -201,35 +208,44 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<JobCard> createJobCard(JobCard jobCard) async {
-    final json = await _api.post('/api/jobcards',
-            _serverNumbered(jobCardToJson(jobCard), 'jobCardNumber'))
-        as Map<String, dynamic>;
+    final json =
+        await _api.post(
+              '/api/jobcards',
+              _serverNumbered(jobCardToJson(jobCard), 'jobCardNumber'),
+            )
+            as Map<String, dynamic>;
     return jobCardFromJson(json);
   }
 
   @override
   Future<JobCard> updateJobCard(JobCard jobCard) async {
-    final json = await _api.put(
-        '/api/jobcards/${jobCard.id}', jobCardToJson(jobCard))
-        as Map<String, dynamic>;
+    final json =
+        await _api.put('/api/jobcards/${jobCard.id}', jobCardToJson(jobCard))
+            as Map<String, dynamic>;
     return jobCardFromJson(json);
   }
 
   @override
   Future<JobCard> updateJobStatus(String jobCardId, JobStatus status) async {
-    final json = await _api.post('/api/jobcards/$jobCardId/status', {
-      'status': status.name,
-    }) as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/jobcards/$jobCardId/status', {
+              'status': status.name,
+            })
+            as Map<String, dynamic>;
     return jobCardFromJson(json);
   }
 
   @override
   Future<JobCard> upsertJobCardItem(
-      String jobCardId, MaintenanceItem item) async {
+    String jobCardId,
+    MaintenanceItem item,
+  ) async {
     // Server upserts by item id and returns the saved item; re-fetch the card
     // so the caller's cache holds items + computed totals in sync.
     await _api.post(
-        '/api/jobcards/$jobCardId/items', maintenanceItemToJson(item));
+      '/api/jobcards/$jobCardId/items',
+      maintenanceItemToJson(item),
+    );
     final cards = await fetchJobCards();
     return cards.firstWhere((c) => c.id == jobCardId);
   }
@@ -249,25 +265,36 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<Quotation> createQuotation(Quotation quotation) async {
-    final json = await _api.post('/api/quotations',
-            _serverNumbered(quotationToJson(quotation), 'quotationNumber'))
-        as Map<String, dynamic>;
+    final json =
+        await _api.post(
+              '/api/quotations',
+              _serverNumbered(quotationToJson(quotation), 'quotationNumber'),
+            )
+            as Map<String, dynamic>;
     return quotationFromJson(json);
   }
 
   @override
   Future<Quotation> updateQuotation(Quotation quotation) async {
-    final json = await _api.put('/api/quotations/${quotation.id}',
-        quotationToJson(quotation)) as Map<String, dynamic>;
+    final json =
+        await _api.put(
+              '/api/quotations/${quotation.id}',
+              quotationToJson(quotation),
+            )
+            as Map<String, dynamic>;
     return quotationFromJson(json);
   }
 
   @override
   Future<Quotation> updateQuotationStatus(
-      String quotationId, QuotationStatus status) async {
-    final json = await _api.post('/api/quotations/$quotationId/status', {
-      'status': status.name,
-    }) as Map<String, dynamic>;
+    String quotationId,
+    QuotationStatus status,
+  ) async {
+    final json =
+        await _api.post('/api/quotations/$quotationId/status', {
+              'status': status.name,
+            })
+            as Map<String, dynamic>;
     return quotationFromJson(json);
   }
 
@@ -279,39 +306,45 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<Invoice> createInvoice(Invoice invoice) async {
-    final json = await _api.post('/api/invoices',
-            _serverNumbered(invoiceToJson(invoice), 'invoiceNumber'))
-        as Map<String, dynamic>;
+    final json =
+        await _api.post(
+              '/api/invoices',
+              _serverNumbered(invoiceToJson(invoice), 'invoiceNumber'),
+            )
+            as Map<String, dynamic>;
     return invoiceFromJson(json);
   }
 
   @override
   Future<Invoice> updateInvoice(Invoice invoice) async {
-    final json = await _api.put(
-        '/api/invoices/${invoice.id}', invoiceToJson(invoice))
-        as Map<String, dynamic>;
+    final json =
+        await _api.put('/api/invoices/${invoice.id}', invoiceToJson(invoice))
+            as Map<String, dynamic>;
     return invoiceFromJson(json);
   }
 
   @override
   Future<Payment> createPayment(Payment payment) async {
     // Body is the record-payment shape (invoice id lives in the URL).
-    final json = await _api.post('/api/invoices/${payment.invoiceId}/payments', {
-      'amount': payment.amount,
-      'mode': payment.mode.name,
-      if (payment.customerId != null) 'customerId': payment.customerId,
-      if (payment.transactionRef != null)
-        'transactionRef': payment.transactionRef,
-      if (payment.notes != null) 'notes': payment.notes,
-      if (payment.receivedBy != null) 'receivedBy': payment.receivedBy,
-    }) as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/invoices/${payment.invoiceId}/payments', {
+              'amount': payment.amount,
+              'mode': payment.mode.name,
+              if (payment.customerId != null) 'customerId': payment.customerId,
+              if (payment.transactionRef != null)
+                'transactionRef': payment.transactionRef,
+              if (payment.notes != null) 'notes': payment.notes,
+              if (payment.receivedBy != null) 'receivedBy': payment.receivedBy,
+            })
+            as Map<String, dynamic>;
     return paymentFromJson(json);
   }
 
   @override
   Future<Invoice> cancelInvoice(String invoiceId) async {
-    final json = await _api.post('/api/invoices/$invoiceId/cancel')
-        as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/invoices/$invoiceId/cancel')
+            as Map<String, dynamic>;
     return invoiceFromJson(json);
   }
 
@@ -323,16 +356,17 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<GarageExpense> createExpense(GarageExpense expense) async {
-    final json = await _api.post('/api/expenses', expenseToJson(expense))
-        as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/expenses', expenseToJson(expense))
+            as Map<String, dynamic>;
     return expenseFromJson(json);
   }
 
   @override
   Future<GarageExpense> updateExpense(GarageExpense expense) async {
-    final json = await _api.put(
-        '/api/expenses/${expense.id}', expenseToJson(expense))
-        as Map<String, dynamic>;
+    final json =
+        await _api.put('/api/expenses/${expense.id}', expenseToJson(expense))
+            as Map<String, dynamic>;
     return expenseFromJson(json);
   }
 
@@ -343,8 +377,9 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<String> uploadExpenseReceipt(String expenseId, Uint8List bytes) async {
-    final json = await _api.putBytes('/api/expenses/$expenseId/receipt', bytes)
-        as Map<String, dynamic>;
+    final json =
+        await _api.putBytes('/api/expenses/$expenseId/receipt', bytes)
+            as Map<String, dynamic>;
     return json['receiptPath'] as String;
   }
 
@@ -360,8 +395,9 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<AttendanceRecord> saveAttendance(AttendanceRecord record) async {
-    final json = await _api.post('/api/attendance', attendanceToJson(record))
-        as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/attendance', attendanceToJson(record))
+            as Map<String, dynamic>;
     return attendanceFromJson(json);
   }
 
@@ -377,15 +413,18 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<SalaryAdvance> createSalaryAdvance(SalaryAdvance advance) async {
-    final json = await _api.post(
-        '/api/salary-advances', salaryAdvanceToJson(advance))
-        as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/salary-advances', salaryAdvanceToJson(advance))
+            as Map<String, dynamic>;
     return salaryAdvanceFromJson(json);
   }
 
   @override
   Future<List<SalaryAdvance>> settleSalaryAdvances(
-      String staffId, int month, int year) async {
+    String staffId,
+    int month,
+    int year,
+  ) async {
     // NOTE: snake_case `staff_id` — the one exception to camelCase domains.
     final json = await _api.post('/api/salary-advances/settle', {
       'staff_id': staffId,
@@ -403,28 +442,30 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<MaintenanceItem> createCatalogItem(MaintenanceItem item) async {
-    final json = await _api.post('/api/catalog', _catalogBody(item))
-        as Map<String, dynamic>;
+    final json =
+        await _api.post('/api/catalog', _catalogBody(item))
+            as Map<String, dynamic>;
     return catalogItemFromJson(json);
   }
 
   @override
   Future<MaintenanceItem> updateCatalogItem(MaintenanceItem item) async {
-    final json = await _api.put('/api/catalog/${item.id}', _catalogBody(item))
-        as Map<String, dynamic>;
+    final json =
+        await _api.put('/api/catalog/${item.id}', _catalogBody(item))
+            as Map<String, dynamic>;
     return catalogItemFromJson(json);
   }
 
   Map<String, dynamic> _catalogBody(MaintenanceItem item) => {
-        'name': item.name,
-        'category': item.category.name,
-        'unitPrice': item.unitPrice,
-        'taxPercent': item.taxPercent,
-        'unit': item.unit,
-        'isLabour': item.isLabour,
-        'partNumber': item.partNumber,
-        'notes': item.notes,
-      };
+    'name': item.name,
+    'category': item.category.name,
+    'unitPrice': item.unitPrice,
+    'taxPercent': item.taxPercent,
+    'unit': item.unit,
+    'isLabour': item.isLabour,
+    'partNumber': item.partNumber,
+    'notes': item.notes,
+  };
 
   @override
   Future<void> deleteCatalogItem(String itemId) async {

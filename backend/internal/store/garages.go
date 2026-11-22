@@ -19,8 +19,9 @@ func (s *Store) RegisterOwner(ctx context.Context, email, passwordHash, name, ga
 	var u models.User
 	err = tx.QueryRow(ctx,
 		`INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3)
-		 RETURNING id, email, name, created_at`, email, passwordHash, name).
-		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt)
+		 RETURNING id, email, name, created_at, deletion_scheduled_at, email_verified_at`,
+		email, passwordHash, name).
+		Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &u.DeletionScheduledAt, &u.EmailVerifiedAt)
 	if err != nil {
 		return models.User{}, models.Membership{}, mapPGError(err)
 	}
@@ -33,6 +34,9 @@ func (s *Store) RegisterOwner(ctx context.Context, email, passwordHash, name, ga
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO memberships (garage_id, user_id, role, permissions) VALUES ($1, $2, 'owner', $3)`,
 		garageID, u.ID, ownerPermissions); err != nil {
+		return models.User{}, models.Membership{}, mapPGError(err)
+	}
+	if err := applyDefaultCatalog(ctx, tx, garageID); err != nil {
 		return models.User{}, models.Membership{}, mapPGError(err)
 	}
 

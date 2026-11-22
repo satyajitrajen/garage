@@ -13,10 +13,13 @@ import (
 	"net/http"
 	"time"
 
+	"errors"
+
 	"github.com/go-chi/chi/v5"
 
 	"garage-backend/internal/auth"
 	"garage-backend/internal/httputil"
+	"garage-backend/internal/store"
 )
 
 // GET /api/garages/{garageId}/billing → plan + subscription + trial state.
@@ -55,6 +58,10 @@ func (s *Server) createCheckout(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, 400, "invalid_request", "plan must be monthly or yearly")
 		return
 	}
+	if auth.Role(r.Context()) != "owner" {
+		httputil.Error(w, 403, "forbidden", "owner only")
+		return
+	}
 	planID, totalCount := s.Config.RazorpayPlanMonthly, 120
 	if req.Plan == "yearly" {
 		planID, totalCount = s.Config.RazorpayPlanYearly, 10
@@ -74,6 +81,10 @@ func (s *Server) createCheckout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Store.SetProviderSubscription(r.Context(), garageID, sub.ID, req.Plan); err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			httputil.Error(w, 409, "conflict", "this garage already has a subscription")
+			return
+		}
 		httputil.Error(w, 500, "internal", "could not save subscription")
 		return
 	}
@@ -204,34 +215,102 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, 400, "invalid_request", "missing event id")
 		return
 	}
-	seen, _ := s.Store.SubscriptionEventSeen(r.Context(), evt.ID)
-	if !seen {
-		_ = s.Store.RecordSubscriptionEvent(r.Context(), garageID, "razorpay", evt.ID, evt.Event, string(raw))
+	inserted, err := s.Store.RecordSubscriptionEvent(r.Context(), garageID, "razorpay", evt.ID, evt.Event, string(raw))
+	if err != nil {
+		httputil.Error(w, 500, "internal", "could not record event")
+		return
 	}
-	// Map Razorpay events → subscription status. UpdateSubscriptionStatus
-	// syncs the garages row too, so the subscription gate follows payment.
-	var status string
-	switch evt.Event {
-	case "subscription.activated", "subscription.charged", "subscription.updated":
-		status = "active"
-	case "subscription.halted", "subscription.paused", "payment.failed":
-		status = "past_due"
-	case "subscription.cancelled", "subscription.completed":
-		status = "cancelled"
+	if !inserted || garageID == "" {
+		httputil.JSON(w, 200, map[string]string{"status": "ok"})
+		return
 	}
-	if status != "" && garageID != "" {
-		_ = s.Store.UpdateSubscriptionStatus(r.Context(), garageID, status, evt.Payload.Subscription.ID, "")
+	entityStatus := evt.Payload.Subscription.Status
+	if entityStatus == "" {
+		entityStatus = razorpayEntityStatus(generic)
 	}
-	// Push only on the first delivery of the events an owner cares about.
-	if !seen && garageID != "" {
+	status, apply := razorpayTargetStatus(evt.Event, entityStatus)
+	if apply {
+		sub, subErr := s.Store.SubscriptionByGarage(r.Context(), garageID)
+		// A failed payment must not pull a cancelled or admin-suspended
+		// garage back to past_due. A newer charge still clears suspension.
+		if subErr == nil && (sub.Status == "cancelled" || sub.Status == "suspended") &&
+			(evt.Event == "payment.failed" || evt.Event == "subscription.halted" || evt.Event == "subscription.paused" || status != "active") {
+			apply = false
+		}
+		if apply && subErr == nil {
+			if created := eventCreatedAt(generic); !created.IsZero() {
+				changedAt, atErr := s.Store.SubscriptionStatusChangedAt(r.Context(), garageID)
+				if atErr == nil && !created.After(changedAt) {
+					apply = false
+				}
+			}
+		}
+	}
+	if apply {
+		if err := s.Store.UpdateSubscriptionStatus(r.Context(), garageID, status, evt.Payload.Subscription.ID, ""); err != nil {
+			_ = s.Store.DeleteSubscriptionEvent(r.Context(), evt.ID)
+			httputil.Error(w, 500, "internal", "could not update subscription")
+			return
+		}
 		switch evt.Event {
-		case "subscription.activated":
+		case "subscription.activated", "subscription.resumed":
 			s.notifyGarage(garageID, "Subscription active", "Thanks! Your NT Garage subscription is now active.", map[string]string{"type": "billing"})
 		case "payment.failed", "subscription.halted":
 			s.notifyGarage(garageID, "Payment failed", "We couldn't renew your NT Garage subscription. Please update your payment method.", map[string]string{"type": "billing"})
 		}
 	}
 	httputil.JSON(w, 200, map[string]string{"status": "ok"})
+}
+
+// razorpayEntityStatus reads payload.subscription.entity.status.
+func razorpayEntityStatus(generic map[string]any) string {
+	payload, _ := generic["payload"].(map[string]any)
+	sub, _ := payload["subscription"].(map[string]any)
+	if ent, ok := sub["entity"].(map[string]any); ok {
+		if st, ok := ent["status"].(string); ok {
+			return st
+		}
+	}
+	st, _ := sub["status"].(string)
+	return st
+}
+
+// eventCreatedAt reads the unix timestamp Razorpay puts on the event.
+func eventCreatedAt(generic map[string]any) time.Time {
+	switch v := generic["created_at"].(type) {
+	case float64:
+		if v <= 0 {
+			return time.Time{}
+		}
+		return time.Unix(int64(v), 0)
+	default:
+		return time.Time{}
+	}
+}
+
+// razorpayTargetStatus maps a subscription entity status, then the event
+// name. created and authenticated leave the stored status alone.
+func razorpayTargetStatus(event, entityStatus string) (string, bool) {
+	switch entityStatus {
+	case "active":
+		return "active", true
+	case "halted", "pending", "paused":
+		return "past_due", true
+	case "cancelled", "completed", "expired":
+		return "cancelled", true
+	case "created", "authenticated":
+		return "", false
+	}
+	switch event {
+	case "subscription.activated", "subscription.charged", "subscription.resumed":
+		return "active", true
+	case "subscription.halted", "subscription.paused", "payment.failed":
+		return "past_due", true
+	case "subscription.cancelled", "subscription.completed":
+		return "cancelled", true
+	default:
+		return "", false
+	}
 }
 
 // POST /api/garages/{garageId}/billing/cancel (owner) → mark cancelled.

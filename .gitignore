@@ -49,3 +49,4 @@ app.*.map.json
 
 # Apple private keys
 *.p8
+backend/.qa-test-account.env

@@ -44,6 +44,13 @@ func (s *Server) checkRefs(ctx context.Context, garageID, customerID, vehicleID 
 	if !ok {
 		return refCheck{404, "not_found", "vehicle not found"}
 	}
+	ownerID, err := s.Store.VehicleCustomerID(ctx, garageID, vehicleID)
+	if err != nil {
+		return refCheck{500, "internal", "could not check vehicle"}
+	}
+	if ownerID != customerID {
+		return refCheck{422, "unprocessable", "vehicle does not belong to this customer"}
+	}
 	if staffID != nil && *staffID != "" {
 		if _, err := uuid.Parse(*staffID); err != nil {
 			return refCheck{400, "invalid_request", "invalid assignedStaffId"}
@@ -96,6 +103,15 @@ func validateItemNumbers(it models.MaintenanceItem) (string, int) {
 		return "invalid category \"" + it.Category + "\"", 400
 	}
 	return "", 0
+}
+
+// itemsGross is the pre-tax item total after per-line discounts.
+func itemsGross(items []models.MaintenanceItem) float64 {
+	gross := 0.0
+	for _, it := range items {
+		gross += it.UnitPrice * it.Quantity * (1 - it.DiscountPercent/100)
+	}
+	return gross
 }
 
 // validateItems runs name + number checks over a document's item array.

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
@@ -16,6 +16,7 @@ import '../customers/customers_list_screen.dart';
 import '../vehicles/vehicle_selection_screen.dart';
 import 'quotation_detail_screen.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/garage_refresh.dart';
 
 class QuotationsListScreen extends StatefulWidget {
   const QuotationsListScreen({super.key});
@@ -71,7 +72,7 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
       appBar: AppBar(
         title: Text(
           'Estimates',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
       // Empty list: its empty state already has the Add button.
@@ -99,7 +100,7 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
             controller: _tabController,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            labelStyle: GoogleFonts.poppins(
+            labelStyle: AppFonts.body(
               fontWeight: FontWeight.w600,
               fontSize: AppText.body,
             ),
@@ -112,11 +113,13 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
             ],
           ),
           Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: _tabFilters.map((filter) {
-                return _buildQuotationsList(provider, filter);
-              }).toList(),
+            child: GarageRefresh(
+              child: TabBarView(
+                controller: _tabController,
+                children: _tabFilters.map((filter) {
+                  return _buildQuotationsList(provider, filter);
+                }).toList(),
+              ),
             ),
           ),
         ],
@@ -149,7 +152,7 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
 
     if (filtered.isEmpty) {
       return EmptyStateWidget(
-        icon: Icons.request_quote_outlined,
+        icon: Icons.description_outlined,
         title: 'No Estimates Found',
         description: filter != null
             ? 'No estimates with status "${filter.displayName}".'
@@ -160,6 +163,7 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
     }
 
     return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(top: 8, bottom: 120),
       itemCount: filtered.length,
       separatorBuilder: (_, _) => const RowDivider(),

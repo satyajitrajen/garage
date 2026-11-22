@@ -11,6 +11,8 @@ type User struct {
 	// DeletionScheduledAt is when a requested account deletion takes effect;
 	// nil when no deletion is pending.
 	DeletionScheduledAt *time.Time `json:"deletion_scheduled_at"`
+	// EmailVerifiedAt is set once the user confirms their email; null until then.
+	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 }
 
 type Membership struct {

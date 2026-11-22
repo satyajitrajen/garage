@@ -93,6 +93,15 @@ func (s *Store) VehicleBelongs(ctx context.Context, garageID, vehicleID string) 
 	return ok, err
 }
 
+// VehicleCustomerID returns the customer that owns the vehicle in this garage.
+func (s *Store) VehicleCustomerID(ctx context.Context, garageID, vehicleID string) (string, error) {
+	var customerID string
+	err := s.Pool.QueryRow(ctx,
+		`SELECT customer_id FROM vehicles WHERE garage_id = $1 AND id = $2`,
+		garageID, vehicleID).Scan(&customerID)
+	return customerID, mapPGError(err)
+}
+
 // VehicleRegistrationTaken reports whether another vehicle in the garage
 // already uses this registration number. Spaces, dashes and case are ignored
 // so "mh 12 ab 1234" matches "MH12AB1234". excludeID skips the vehicle being

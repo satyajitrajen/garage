@@ -1,12 +1,6 @@
 import 'maintenance_item.dart';
 
-enum QuotationStatus {
-  draft,
-  sent,
-  approved,
-  converted,
-  rejected,
-}
+enum QuotationStatus { draft, sent, approved, converted, rejected }
 
 extension QuotationStatusExtension on QuotationStatus {
   String get displayName {
@@ -33,6 +27,7 @@ class Quotation {
   final int kmReading;
   final List<MaintenanceItem> items;
   final double overallDiscount;
+
   /// Document-level GST rate. Only used by legacy estimates
   /// ([perItemTax] false); newer estimates tax each line at its own rate.
   final double taxPercent;
@@ -58,9 +53,10 @@ class Quotation {
     this.notes,
     DateTime? createdAt,
     DateTime? validUntil,
-  })  : createdAt = createdAt ?? DateTime.now(),
-        validUntil = validUntil ??
-            (createdAt ?? DateTime.now()).add(Duration(days: validityDays));
+  }) : createdAt = createdAt ?? DateTime.now(),
+       validUntil =
+           validUntil ??
+           (createdAt ?? DateTime.now()).add(Duration(days: validityDays));
 
   double get partsSubtotal => items
       .where((item) => !item.isLabour)
@@ -71,7 +67,8 @@ class Quotation {
       .fold(0.0, (sum, item) => sum + item.taxableAmount);
 
   double get grossSubtotal => partsSubtotal + labourSubtotal;
-  double get discountedAmount => (grossSubtotal - overallDiscount).clamp(0, double.infinity);
+  double get discountedAmount =>
+      (grossSubtotal - overallDiscount).clamp(0, double.infinity);
 
   /// GST per rate (rate → tax amount); see [Invoice.taxBreakdown].
   Map<double, double> get taxBreakdown => perItemTax

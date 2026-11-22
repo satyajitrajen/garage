@@ -131,13 +131,34 @@ func (s *Store) UpdateMember(ctx context.Context, garageID, userID string, patch
 	defer tx.Rollback(context.WithoutCancel(ctx))
 
 	if patch.PasswordHash != nil {
-		// The EXISTS guard keeps the users-table write scoped to this garage:
-		// without it a foreign garage could reset a user's password before the
-		// memberships UPDATE below no-ops.
+		// Password is global on users. Only the garage that is this person's
+		// only membership may set it, and every refresh token dies with the old password.
+		var n int
+		if err := tx.QueryRow(ctx,
+			`SELECT count(*) FROM memberships WHERE user_id = $1 AND garage_id = $2`, userID, garageID).Scan(&n); err != nil {
+			return models.Member{}, mapPGError(err)
+		}
+		if n == 0 {
+			return models.Member{}, ErrNotFound
+		}
+		if err := tx.QueryRow(ctx,
+			`SELECT count(*) FROM memberships WHERE user_id = $1`, userID).Scan(&n); err != nil {
+			return models.Member{}, mapPGError(err)
+		}
+		if n != 1 {
+			return models.Member{}, ErrLocked
+		}
+		tag, err := tx.Exec(ctx,
+			`UPDATE users SET password_hash = $1 WHERE id = $2`, *patch.PasswordHash, userID)
+		if err != nil {
+			return models.Member{}, mapPGError(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return models.Member{}, ErrNotFound
+		}
 		if _, err := tx.Exec(ctx,
-			`UPDATE users SET password_hash = $1
-			 WHERE id = $2 AND EXISTS (SELECT 1 FROM memberships WHERE garage_id = $3 AND user_id = $2)`,
-			*patch.PasswordHash, userID, garageID); err != nil {
+			`UPDATE refresh_tokens SET revoked_at = now()
+			 WHERE user_id = $1 AND revoked_at IS NULL`, userID); err != nil {
 			return models.Member{}, mapPGError(err)
 		}
 	}

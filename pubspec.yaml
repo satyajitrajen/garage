@@ -79,6 +79,10 @@ flutter:
     - assets/images/logo.png
     - assets/images/auth_signup_illustration.png
     - assets/images/auth_forgot_password_illustration.png
+    - assets/images/hero_garage.jpg
+    - assets/images/hero_profile.jpg
+    - assets/images/hero_red_suv.jpg
+    - assets/images/vehicle_thumb_placeholder.jpg
 
   # To add assets to your application, add an assets section, like this:
   # assets:

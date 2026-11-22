@@ -49,15 +49,14 @@ func RateLimit(maxReq int, window time.Duration) func(http.Handler) http.Handler
 	}
 }
 
-// clientIP prefers X-Forwarded-For (behind Caddy/proxies) and strips the
-// port from RemoteAddr — without the split every connection gets its own
-// bucket and limiting never triggers.
+// clientIP uses the right-most X-Forwarded-For hop. Caddy appends the TCP
+// peer and leaves a client-supplied first hop in place, so the left-most
+// value is attacker-controlled. RemoteAddr is the fallback with its port
+// stripped, otherwise every connection is its own bucket.
 func clientIP(r *http.Request) string {
 	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-		if i := strings.Index(fwd, ","); i >= 0 {
-			return strings.TrimSpace(fwd[:i])
-		}
-		return strings.TrimSpace(fwd)
+		parts := strings.Split(fwd, ",")
+		return strings.TrimSpace(parts[len(parts)-1])
 	}
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		return host

@@ -31,8 +31,9 @@ class _DeletionPendingScreenState extends State<DeletionPendingScreen> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'Could not cancel. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

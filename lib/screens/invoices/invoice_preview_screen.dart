@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
@@ -58,7 +58,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
       appBar: AppBar(
         title: Text(
           invoice.invoiceNumber,
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
         actions: [
           // One share action covering the whole bill — PDF/print is out of
@@ -82,8 +82,8 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       'Customer: ${customer?.name ?? '-'}',
                       if (vehicle != null)
                         'Vehicle: ${vehicle.registrationNumber}',
-                      'Grand Total: ${CurrencyFormatter.format(invoice.grandTotal)}',
-                      'Balance Due: ${CurrencyFormatter.format(invoice.balanceDue)}',
+                      'Grand Total: ${CurrencyFormatter.formatBill(invoice.grandTotal)}',
+                      'Balance Due: ${CurrencyFormatter.formatBill(invoice.balanceDue)}',
                       if (invoice.dueDate != null)
                         'Due Date: ${AppDateFormatter.formatDate(invoice.dueDate!)}',
                     ];
@@ -162,7 +162,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                           children: [
                             Text(
                               profile.name,
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.title,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -180,7 +180,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                             ].where((e) => e.trim().isNotEmpty))
                               Text(
                                 line,
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.label,
                                   color: palette.textSecondary,
                                 ),
@@ -190,7 +190,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(
                                   'GSTIN ${profile.gstin}',
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.label,
                                     fontWeight: FontWeight.w600,
                                     color: palette.textPrimary,
@@ -216,14 +216,14 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                                 profile.gstin.trim().isEmpty
                                     ? 'Bill'
                                     : 'Tax invoice',
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.label,
                                   color: palette.textMuted,
                                 ),
                               ),
                               Text(
                                 invoice.invoiceNumber,
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.body,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -275,7 +275,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                           children: [
                             Text(
                               'Billed to',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 color: palette.textMuted,
                               ),
@@ -283,14 +283,14 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                             const SizedBox(height: 2),
                             Text(
                               customer?.name ?? '',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.subtitle,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
                               customer?.phone ?? '',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.caption,
                                 color: palette.textSecondary,
                               ),
@@ -298,7 +298,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                             if (customer?.address != null)
                               Text(
                                 customer!.address!,
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.label,
                                   color: palette.textMuted,
                                 ),
@@ -309,7 +309,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 'GSTIN: $customerGstin',
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.label,
                                   fontWeight: FontWeight.w600,
                                   color: palette.textSecondary,
@@ -326,7 +326,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                           children: [
                             Text(
                               'Vehicle',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 color: palette.textMuted,
                               ),
@@ -334,7 +334,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                             const SizedBox(height: 2),
                             Text(
                               vehicle?.registrationNumber ?? '',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.subtitle,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.5,
@@ -342,14 +342,14 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                             ),
                             Text(
                               vehicle?.displayName ?? "",
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.caption,
                                 color: palette.textSecondary,
                               ),
                             ),
                             Text(
                               '${invoice.kmReading} km',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 color: palette.textSecondary,
                               ),
@@ -377,7 +377,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                           flex: 4,
                           child: Text(
                             'Item',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w700,
                               color: palette.textSecondary,
@@ -389,7 +389,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                           child: Text(
                             'Qty',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w700,
                               color: palette.textSecondary,
@@ -401,7 +401,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                           child: Text(
                             'Rate',
                             textAlign: TextAlign.right,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w700,
                               color: palette.textSecondary,
@@ -413,7 +413,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                           child: Text(
                             'Amount',
                             textAlign: TextAlign.right,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w700,
                               color: palette.textSecondary,
@@ -443,7 +443,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                               children: [
                                 Text(
                                   '$index. ${item.name}',
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.body,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -455,7 +455,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                                         : 'Part • ${item.category.displayName}',
                                     ?item.discountLabel,
                                   ].join(' • '),
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.label,
                                     color: palette.textMuted,
                                   ),
@@ -468,27 +468,23 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                             child: Text(
                               formatQuantity(item.quantity),
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.poppins(
-                                fontSize: AppText.caption,
-                              ),
+                              style: AppFonts.body(fontSize: AppText.caption),
                             ),
                           ),
                           Expanded(
                             flex: 2,
                             child: Text(
-                              CurrencyFormatter.format(item.unitPrice),
+                              CurrencyFormatter.formatBill(item.unitPrice),
                               textAlign: TextAlign.right,
-                              style: GoogleFonts.poppins(
-                                fontSize: AppText.caption,
-                              ),
+                              style: AppFonts.body(fontSize: AppText.caption),
                             ),
                           ),
                           Expanded(
                             flex: 2,
                             child: Text(
-                              CurrencyFormatter.format(item.taxableAmount),
+                              CurrencyFormatter.formatBill(item.taxableAmount),
                               textAlign: TextAlign.right,
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.body,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -503,18 +499,18 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                   // Financial Breakdown
                   _buildSummaryRow(
                     'Parts',
-                    CurrencyFormatter.format(invoice.partsSubtotal),
+                    CurrencyFormatter.formatBill(invoice.partsSubtotal),
                   ),
                   const SizedBox(height: 4),
                   _buildSummaryRow(
                     'Labour',
-                    CurrencyFormatter.format(invoice.labourSubtotal),
+                    CurrencyFormatter.formatBill(invoice.labourSubtotal),
                   ),
                   const SizedBox(height: 4),
                   if (invoice.discountAmount > 0) ...[
                     _buildSummaryRow(
                       'Discount Applied:',
-                      '- ${CurrencyFormatter.format(invoice.discountAmount)}',
+                      '- ${CurrencyFormatter.formatBill(invoice.discountAmount)}',
                       color: palette.paid,
                     ),
                     const SizedBox(height: 4),
@@ -522,7 +518,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                   for (final line in gstLines(invoice.taxBreakdown)) ...[
                     _buildSummaryRow(
                       '${line.key}:',
-                      CurrencyFormatter.format(line.value),
+                      CurrencyFormatter.formatBill(line.value),
                     ),
                     const SizedBox(height: 4),
                   ],
@@ -532,7 +528,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                     children: [
                       Text(
                         'Total',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.title,
                           fontWeight: FontWeight.w700,
                         ),
@@ -542,11 +538,12 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            CurrencyFormatter.format(invoice.grandTotal),
-                            style: GoogleFonts.poppins(
+                            CurrencyFormatter.formatBill(invoice.grandTotal),
+                            style: AppFonts.body(
                               fontSize: AppText.headline,
                               fontWeight: FontWeight.w700,
-                              color: palette.primary,
+                              // Neutral: Paid / Balance due rows below carry the status colour.
+                              color: palette.textPrimary,
                             ),
                           ),
                         ),
@@ -559,18 +556,22 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                     children: [
                       Text(
                         'Paid',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.body,
                           color: palette.paid,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      Text(
-                        CurrencyFormatter.format(invoice.totalPaidAmount),
-                        style: GoogleFonts.poppins(
-                          fontSize: AppText.title,
-                          fontWeight: FontWeight.w700,
-                          color: palette.paid,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          CurrencyFormatter.formatBill(invoice.totalPaidAmount),
+                          textAlign: TextAlign.end,
+                          style: AppFonts.body(
+                            fontSize: AppText.title,
+                            fontWeight: FontWeight.w700,
+                            color: palette.paid,
+                          ),
                         ),
                       ),
                     ],
@@ -582,7 +583,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       Expanded(
                         child: Text(
                           'Balance due',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.body,
                             color: invoice.balanceDue > 0
                                 ? palette.pending
@@ -592,14 +593,17 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        CurrencyFormatter.format(invoice.balanceDue),
-                        style: GoogleFonts.poppins(
-                          fontSize: AppText.title,
-                          fontWeight: FontWeight.w700,
-                          color: invoice.balanceDue > 0
-                              ? palette.pending
-                              : palette.paid,
+                      Flexible(
+                        child: Text(
+                          CurrencyFormatter.formatBill(invoice.balanceDue),
+                          textAlign: TextAlign.end,
+                          style: AppFonts.body(
+                            fontSize: AppText.title,
+                            fontWeight: FontWeight.w700,
+                            color: invoice.balanceDue > 0
+                                ? palette.pending
+                                : palette.paid,
+                          ),
                         ),
                       ),
                     ],
@@ -644,8 +648,8 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Scan to pay ${CurrencyFormatter.format(invoice.balanceDue)}',
-                                  style: GoogleFonts.poppins(
+                                  'Scan to pay ${CurrencyFormatter.formatBill(invoice.balanceDue)}',
+                                  style: AppFonts.body(
                                     fontSize: AppText.body,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -653,7 +657,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   'UPI · ${profile.upiId.trim()}',
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.label,
                                     color: palette.textSecondary,
                                   ),
@@ -671,7 +675,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                   if (invoice.payments.isNotEmpty) ...[
                     Text(
                       'Payment History',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.caption,
                         fontWeight: FontWeight.w700,
                         color: palette.textSecondary,
@@ -705,7 +709,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                                   if (p.receivedBy?.trim().isNotEmpty ?? false)
                                     'by ${p.receivedBy!.trim()}',
                                 ].join(' • '),
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.label,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -714,8 +718,8 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                               ),
                             ),
                             Text(
-                              CurrencyFormatter.format(p.amount),
-                              style: GoogleFonts.poppins(
+                              CurrencyFormatter.formatBill(p.amount),
+                              style: AppFonts.body(
                                 fontSize: AppText.caption,
                                 fontWeight: FontWeight.w700,
                                 color: palette.paid,
@@ -733,7 +737,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                     if (notesText.isNotEmpty) ...[
                       Text(
                         'Notes',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.caption,
                           fontWeight: FontWeight.w700,
                           color: palette.textSecondary,
@@ -742,7 +746,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       const SizedBox(height: 4),
                       Text(
                         notesText,
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.label,
                           height: 1.4,
                           color: palette.textSecondary,
@@ -753,7 +757,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       if (notesText.isNotEmpty) const SizedBox(height: 10),
                       Text(
                         'Terms & Conditions',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.caption,
                           fontWeight: FontWeight.w700,
                           color: palette.textSecondary,
@@ -762,7 +766,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       const SizedBox(height: 4),
                       Text(
                         termsText,
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.label,
                           height: 1.4,
                           color: palette.textSecondary,
@@ -798,7 +802,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                     const SizedBox(width: 8),
                     Text(
                       'Bill Cancelled',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                         color: palette.cancelled,
@@ -812,8 +816,12 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
-                    if (!ensurePermission(context, Permissions.paymentsRecord))
+                    if (!ensurePermission(
+                      context,
+                      Permissions.paymentsRecord,
+                    )) {
                       return;
+                    }
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -824,7 +832,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                   },
                   icon: const Icon(Icons.payments_rounded),
                   label: Text(
-                    'Record Payment (${CurrencyFormatter.format(invoice.balanceDue)} Due)',
+                    'Record Payment (${CurrencyFormatter.formatBill(invoice.balanceDue)} Due)',
                   ),
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -855,7 +863,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       child: Text(
                         'Bill Settled & Paid in Full',
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.title,
                           fontWeight: FontWeight.w700,
                           color: palette.paid,
@@ -936,11 +944,11 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
       children: [
         TextSpan(
           text: '$label  ',
-          style: GoogleFonts.poppins(color: palette.textMuted),
+          style: AppFonts.body(color: palette.textMuted),
         ),
         TextSpan(
           text: value,
-          style: GoogleFonts.poppins(
+          style: AppFonts.body(
             color: color ?? palette.textPrimary,
             fontWeight: FontWeight.w500,
           ),
@@ -958,19 +966,22 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
         Expanded(
           child: Text(
             label,
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.caption,
               color: palette.textSecondary,
             ),
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          value,
-          style: GoogleFonts.poppins(
-            fontSize: AppText.body,
-            fontWeight: FontWeight.w600,
-            color: color ?? palette.textPrimary,
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: AppFonts.body(
+              fontSize: AppText.body,
+              fontWeight: FontWeight.w600,
+              color: color ?? palette.textPrimary,
+            ),
           ),
         ),
       ],

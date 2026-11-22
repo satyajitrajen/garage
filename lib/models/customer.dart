@@ -21,8 +21,9 @@ class Customer {
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
-  String get effectiveWhatsApp => (whatsappNumber != null && whatsappNumber!.isNotEmpty) 
-      ? whatsappNumber! 
+  String get effectiveWhatsApp =>
+      (whatsappNumber != null && whatsappNumber!.isNotEmpty)
+      ? whatsappNumber!
       : phone;
 
   Customer copyWith({

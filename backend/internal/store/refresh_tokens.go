@@ -22,17 +22,39 @@ func (s *Store) RotateRefreshToken(ctx context.Context, oldHash, newHash string,
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
 
-	var userID string
+	var userID, familyID string
+	var revokedAt *time.Time
+	var expiresAt time.Time
 	err = tx.QueryRow(ctx,
-		`UPDATE refresh_tokens SET revoked_at = now()
-		 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
-		 RETURNING user_id`, oldHash).Scan(&userID)
+		`SELECT user_id, family_id, revoked_at, expires_at
+		 FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE`, oldHash).
+		Scan(&userID, &familyID, &revokedAt, &expiresAt)
 	if err != nil {
 		return "", mapPGError(err)
 	}
+	// A revoked token presented again means the successor may be stolen.
+	if revokedAt != nil {
+		if _, err := tx.Exec(ctx,
+			`UPDATE refresh_tokens SET revoked_at = now()
+			 WHERE family_id = $1 AND revoked_at IS NULL`, familyID); err != nil {
+			return "", mapPGError(err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return "", err
+		}
+		return "", ErrNotFound
+	}
+	if !expiresAt.After(time.Now()) {
+		return "", ErrNotFound
+	}
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
-		userID, newHash, newExpiresAt); err != nil {
+		`UPDATE refresh_tokens SET revoked_at = now() WHERE token_hash = $1`, oldHash); err != nil {
+		return "", mapPGError(err)
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO refresh_tokens (user_id, token_hash, expires_at, family_id)
+		 VALUES ($1, $2, $3, $4)`,
+		userID, newHash, newExpiresAt, familyID); err != nil {
 		return "", mapPGError(err)
 	}
 	if err := tx.Commit(ctx); err != nil {

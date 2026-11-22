@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../models/job_card.dart';
 import '../../models/maintenance_item.dart';
@@ -183,80 +183,79 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
       status == JobStatus.waitingParts ? JobStatus.inProgress : status,
     );
     final next = _nextStep(status);
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(AppDimens.radiusTile),
-        border: Border.all(color: palette.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  status.displayName,
-                  style: GoogleFonts.poppins(
-                    fontSize: AppText.subtitle,
-                    fontWeight: FontWeight.w700,
-                    color: cancelled ? palette.absent : palette.textPrimary,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => _pickStatus(jobCard),
-                child: const Text('Change status'),
-              ),
-            ],
-          ),
-          if (!cancelled) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                for (var i = 0; i < _stages.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 4),
+              Row(
+                children: [
                   Expanded(
-                    child: Container(
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: i <= stageIndex
-                            ? palette.primary
-                            : palette.border,
-                        borderRadius: BorderRadius.circular(3),
+                    child: Text(
+                      status.displayName,
+                      style: AppFonts.body(
+                        fontSize: AppText.subtitle,
+                        fontWeight: FontWeight.w700,
+                        color: cancelled ? palette.absent : palette.textPrimary,
                       ),
                     ),
                   ),
+                  TextButton(
+                    onPressed: () => _pickStatus(jobCard),
+                    child: const Text('Change status'),
+                  ),
                 ],
+              ),
+              if (!cancelled) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (var i = 0; i < _stages.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      Expanded(
+                        child: Container(
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: i <= stageIndex
+                                ? palette.primary
+                                : palette.border,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  status == JobStatus.waitingParts
+                      ? 'Step ${stageIndex + 1} of ${_stages.length} · paused, waiting for parts'
+                      : 'Step ${stageIndex + 1} of ${_stages.length}',
+                  style: AppFonts.body(
+                    fontSize: AppText.label,
+                    color: status == JobStatus.waitingParts
+                        ? palette.pending
+                        : palette.textMuted,
+                  ),
+                ),
               ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              status == JobStatus.waitingParts
-                  ? 'Step ${stageIndex + 1} of ${_stages.length} · paused, waiting for parts'
-                  : 'Step ${stageIndex + 1} of ${_stages.length}',
-              style: GoogleFonts.poppins(
-                fontSize: AppText.label,
-                color: status == JobStatus.waitingParts
-                    ? palette.pending
-                    : palette.textMuted,
-              ),
-            ),
-          ],
-          if (next != null) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _changeStatus(jobCard, next.$2),
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: Text(next.$1),
-              ),
-            ),
-          ],
-        ],
+              if (next != null) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _changeStatus(jobCard, next.$2),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    label: Text(next.$1),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -325,14 +324,14 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
           children: [
             Text(
               jobCard.jobCardNumber,
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontWeight: FontWeight.w700,
                 fontSize: AppText.title,
               ),
             ),
             Text(
               'Created ${AppDateFormatter.formatDate(jobCard.createdAt)}',
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.label,
                 color: palette.textMuted,
               ),
@@ -364,226 +363,224 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
             const SizedBox(height: 16),
 
             // Vehicle & Customer Overview Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: palette.card,
-                borderRadius: BorderRadius.circular(AppDimens.radiusTile),
-                border: Border.all(color: palette.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          vehicle?.registrationNumber ?? 'Vehicle',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
-                            fontSize: AppText.title,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            vehicle?.registrationNumber ?? 'Vehicle',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.body(
+                              fontSize: AppText.title,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.5,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.cardAlt,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          vehicle?.fuelType.displayName ?? '',
-                          style: GoogleFonts.poppins(
-                            fontSize: AppText.label,
-                            fontWeight: FontWeight.w600,
-                            color: palette.primary,
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.cardAlt,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            vehicle?.fuelType.displayName ?? '',
+                            style: AppFonts.body(
+                              fontSize: AppText.label,
+                              fontWeight: FontWeight.w600,
+                              color: palette.primary,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${vehicle?.displayName ?? ""} • ${customer?.name ?? ""}',
-                    style: GoogleFonts.poppins(
-                      fontSize: AppText.subtitle,
-                      fontWeight: FontWeight.w600,
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Divider(),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: _buildInfoColumn(
-                          'Odometer',
-                          '${jobCard.kmReading} KM',
-                        ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${vehicle?.displayName ?? ""} • ${customer?.name ?? ""}',
+                      style: AppFonts.body(
+                        fontSize: AppText.subtitle,
+                        fontWeight: FontWeight.w600,
                       ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: _buildInfoColumn(
-                          'Fuel Level',
-                          jobCard.fuelLevel,
+                    ),
+                    const SizedBox(height: 12),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: _buildInfoColumn(
+                            'Odometer',
+                            '${jobCard.kmReading} KM',
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: _buildInfoColumn(
-                          'Mechanic',
-                          staff?.name ?? 'Unassigned',
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: _buildInfoColumn(
+                            'Fuel Level',
+                            jobCard.fuelLevel,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Red only when the promise is broken, amber when it is
-                  // under two hours away; otherwise neutral, so red keeps
-                  // meaning "act now".
-                  Builder(
-                    builder: (context) {
-                      final open =
-                          jobCard.status != JobStatus.delivered &&
-                          jobCard.status != JobStatus.cancelled;
-                      final left = jobCard.promisedDeliveryDate.difference(
-                        DateTime.now(),
-                      );
-                      final late = open && left.isNegative;
-                      final soon = open && !late && left.inMinutes < 120;
-                      final color = late
-                          ? palette.absent
-                          : soon
-                          ? palette.pending
-                          : palette.textSecondary;
-                      return Row(
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: _buildInfoColumn(
+                            'Mechanic',
+                            staff?.name ?? 'Unassigned',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // Red only when the promise is broken, amber when it is
+                    // under two hours away; otherwise neutral, so red keeps
+                    // meaning "act now".
+                    Builder(
+                      builder: (context) {
+                        final open =
+                            jobCard.status != JobStatus.delivered &&
+                            jobCard.status != JobStatus.cancelled;
+                        final left = jobCard.promisedDeliveryDate.difference(
+                          DateTime.now(),
+                        );
+                        final late = open && left.isNegative;
+                        final soon = open && !late && left.inMinutes < 120;
+                        final color = late
+                            ? palette.absent
+                            : soon
+                            ? palette.pending
+                            : palette.textSecondary;
+                        return Row(
+                          children: [
+                            Icon(
+                              Icons.access_time_rounded,
+                              size: 15,
+                              color: color,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                '${late ? 'Late — promised' : 'Promised'}: ${AppDateFormatter.formatDateTime(jobCard.promisedDeliveryDate)}',
+                                style: AppFonts.body(
+                                  fontSize: AppText.caption,
+                                  fontWeight: FontWeight.w600,
+                                  color: color,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    if (_hasText(jobCard.estimatedCostNote)) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Icon(
-                            Icons.access_time_rounded,
+                            Icons.description_rounded,
                             size: 15,
-                            color: color,
+                            color: palette.primary,
                           ),
                           const SizedBox(width: 6),
-                          Flexible(
+                          Expanded(
                             child: Text(
-                              '${late ? 'Late — promised' : 'Promised'}: ${AppDateFormatter.formatDateTime(jobCard.promisedDeliveryDate)}',
-                              style: GoogleFonts.poppins(
+                              'Est. cost note: ${jobCard.estimatedCostNote}',
+                              style: AppFonts.body(
                                 fontSize: AppText.caption,
                                 fontWeight: FontWeight.w600,
-                                color: color,
+                                color: palette.textSecondary,
                               ),
                             ),
                           ),
                         ],
-                      );
-                    },
-                  ),
-                  if (_hasText(jobCard.estimatedCostNote)) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.request_quote_rounded,
-                          size: 15,
-                          color: palette.primary,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Est. cost note: ${jobCard.estimatedCostNote}',
-                            style: GoogleFonts.poppins(
-                              fontSize: AppText.caption,
-                              fontWeight: FontWeight.w600,
-                              color: palette.textSecondary,
+                      ),
+                    ],
+                    if (jobCard.status == JobStatus.delivered &&
+                        jobCard.completedAt != null) ...[
+                      const SizedBox(height: 8),
+                      // crossAxisAlignment matches the est-cost-note row above so
+                      // a two-line completion timestamp aligns with its icon.
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.verified_rounded,
+                            size: 15,
+                            color: palette.paid,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Completed: ${AppDateFormatter.formatDateTime(jobCard.completedAt!)}',
+                              style: AppFonts.body(
+                                fontSize: AppText.caption,
+                                fontWeight: FontWeight.w600,
+                                color: palette.paid,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ],
-                  if (jobCard.status == JobStatus.delivered &&
-                      jobCard.completedAt != null) ...[
-                    const SizedBox(height: 8),
-                    // crossAxisAlignment matches the est-cost-note row above so
-                    // a two-line completion timestamp aligns with its icon.
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.verified_rounded,
-                          size: 15,
-                          color: palette.paid,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Completed: ${AppDateFormatter.formatDateTime(jobCard.completedAt!)}',
-                            style: GoogleFonts.poppins(
-                              fontSize: AppText.caption,
-                              fontWeight: FontWeight.w600,
-                              color: palette.paid,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
             const SizedBox(height: 16),
 
             // Complaints Section
-            Container(
+            SizedBox(
               width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: palette.card,
-                borderRadius: BorderRadius.circular(AppDimens.radiusTile),
-                border: Border.all(color: palette.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Complaints',
-                    style: GoogleFonts.poppins(
-                      fontSize: AppText.subtitle,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ...jobCard.customerComplaints.map((c) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.circle, size: 6, color: palette.textMuted),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              c,
-                              style: GoogleFonts.poppins(
-                                fontSize: AppText.body,
-                              ),
-                            ),
-                          ),
-                        ],
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Complaints',
+                        style: AppFonts.body(
+                          fontSize: AppText.subtitle,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    );
-                  }),
-                ],
+                      const SizedBox(height: 10),
+                      ...jobCard.customerComplaints.map((c) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.circle,
+                                size: 6,
+                                color: palette.textMuted,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  c,
+                                  style: AppFonts.body(fontSize: AppText.body),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
               ),
             ),
 
@@ -609,7 +606,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     title: Text(
                       'Inspection',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.body,
                         fontWeight: FontWeight.w600,
                       ),
@@ -617,7 +614,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                     trailing: Text(
                       '${jobCard.inspectionChecklist.values.where((v) => v).length} of '
                       '${jobCard.inspectionChecklist.length} checked',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.label,
                         color: palette.textSecondary,
                       ),
@@ -641,7 +638,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                               Expanded(
                                 child: Text(
                                   entry.key,
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.caption,
                                     color: entry.value
                                         ? palette.textPrimary
@@ -661,33 +658,32 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
             // Supervisor Notes (captured data; hidden when empty)
             if (_hasText(jobCard.supervisorNotes)) ...[
               const SizedBox(height: 16),
-              Container(
+              SizedBox(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: palette.card,
-                  borderRadius: BorderRadius.circular(AppDimens.radiusTile),
-                  border: Border.all(color: palette.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Notes',
-                      style: GoogleFonts.poppins(
-                        fontSize: AppText.subtitle,
-                        fontWeight: FontWeight.w700,
-                      ),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Notes',
+                          style: AppFonts.body(
+                            fontSize: AppText.subtitle,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          jobCard.supervisorNotes!,
+                          style: AppFonts.body(
+                            fontSize: AppText.body,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      jobCard.supervisorNotes!,
-                      style: GoogleFonts.poppins(
-                        fontSize: AppText.body,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -709,7 +705,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                       Expanded(
                         child: Text(
                           'Parts & labour',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.subtitle,
                             fontWeight: FontWeight.w700,
                           ),
@@ -737,7 +733,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                     Center(
                       child: Text(
                         'No parts or labour yet. Tap Edit items to add them.',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           color: palette.textMuted,
                           fontSize: AppText.caption,
                         ),
@@ -759,7 +755,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                                 children: [
                                   Text(
                                     item.name,
-                                    style: GoogleFonts.poppins(
+                                    style: AppFonts.body(
                                       fontSize: AppText.body,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -769,7 +765,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                                       '${formatQuantity(item.quantity)} ${item.unit} x ${CurrencyFormatter.format(item.unitPrice)}',
                                       ?item.discountLabel,
                                     ].join(' • '),
-                                    style: GoogleFonts.poppins(
+                                    style: AppFonts.body(
                                       fontSize: AppText.label,
                                       color: palette.textMuted,
                                     ),
@@ -778,8 +774,8 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                               ),
                             ),
                             Text(
-                              CurrencyFormatter.format(item.totalAmount),
-                              style: GoogleFonts.poppins(
+                              CurrencyFormatter.format(item.taxableAmount),
+                              style: AppFonts.body(
                                 fontSize: AppText.body,
                                 fontWeight: FontWeight.w700,
                                 color: palette.textPrimary,
@@ -816,7 +812,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         Expanded(
                           child: Text(
                             'Parts',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.caption,
                               color: palette.textSecondary,
                             ),
@@ -824,8 +820,8 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          CurrencyFormatter.format(jobCard.partsTotal),
-                          style: GoogleFonts.poppins(
+                          CurrencyFormatter.format(jobCard.partsSubtotal),
+                          style: AppFonts.body(
                             fontSize: AppText.caption,
                             fontWeight: FontWeight.w600,
                           ),
@@ -839,7 +835,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         Expanded(
                           child: Text(
                             'Labour',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.caption,
                               color: palette.textSecondary,
                             ),
@@ -847,14 +843,39 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          CurrencyFormatter.format(jobCard.labourTotal),
-                          style: GoogleFonts.poppins(
+                          CurrencyFormatter.format(jobCard.labourSubtotal),
+                          style: AppFonts.body(
                             fontSize: AppText.caption,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
+                    if (jobCard.taxTotal > 0) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'GST',
+                              style: AppFonts.body(
+                                fontSize: AppText.caption,
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            CurrencyFormatter.format(jobCard.taxTotal),
+                            style: AppFonts.body(
+                              fontSize: AppText.caption,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -862,7 +883,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         Expanded(
                           child: Text(
                             'Total',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.subtitle,
                               fontWeight: FontWeight.w700,
                             ),
@@ -871,7 +892,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         const SizedBox(width: 8),
                         Text(
                           CurrencyFormatter.format(jobCard.grandTotal),
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.title,
                             fontWeight: FontWeight.w700,
                             color: palette.primary,
@@ -908,11 +929,14 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                   ),
                 ),
               )
-            else
+            else ...[
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: () => _generateInvoice(jobCard),
+                  // Disabled until there is something to bill.
+                  onPressed: jobCard.items.isEmpty
+                      ? null
+                      : () => _generateInvoice(jobCard),
                   icon: const Icon(Icons.receipt_long_rounded),
                   label: const Text('Create Bill'),
                   style: ElevatedButton.styleFrom(
@@ -922,6 +946,21 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                   ),
                 ),
               ),
+              if (jobCard.items.isEmpty) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    'Add parts or labour to create a bill.',
+                    textAlign: TextAlign.center,
+                    style: AppFonts.body(
+                      fontSize: AppText.caption,
+                      color: palette.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ],
             const SizedBox(height: 80),
           ],
         ),
@@ -936,7 +975,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
       children: [
         Text(
           label,
-          style: GoogleFonts.poppins(
+          style: AppFonts.body(
             fontSize: AppText.label,
             color: palette.textMuted,
           ),
@@ -944,7 +983,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
         const SizedBox(height: 2),
         Text(
           value,
-          style: GoogleFonts.poppins(
+          style: AppFonts.body(
             fontSize: AppText.body,
             fontWeight: FontWeight.w700,
             color: palette.textPrimary,

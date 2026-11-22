@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/api/api_exception.dart';
@@ -121,7 +121,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final m = auth.currentMembership;
     final name = user?.name ?? '';
     final initial = name.isEmpty ? '?' : name.trim()[0].toUpperCase();
-    final sectionStyle = GoogleFonts.poppins(
+    final sectionStyle = AppFonts.body(
       fontSize: AppText.subtitle,
       fontWeight: FontWeight.w700,
     );
@@ -139,7 +139,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 backgroundColor: palette.primary,
                 child: Text(
                   initial,
-                  style: GoogleFonts.poppins(
+                  style: AppFonts.body(
                     fontSize: AppText.headline,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
@@ -153,14 +153,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     Text(
                       name,
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.headline,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
                       user?.email ?? '',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.caption,
                         color: palette.textSecondary,
                       ),
@@ -168,7 +168,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     if (m != null)
                       Text(
                         '${m.role[0].toUpperCase()}${m.role.substring(1)} · ${m.garageName}',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.caption,
                           color: palette.textSecondary,
                         ),

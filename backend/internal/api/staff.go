@@ -35,6 +35,12 @@ func (s *Server) listStaff(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, 500, "internal", "could not list staff")
 		return
 	}
+	// Attendance-only readers need the roster, not pay figures.
+	if !auth.HasPermission(r.Context(), "staff.manage") {
+		for i := range items {
+			items[i].MonthlySalary = 0
+		}
+	}
 	httputil.JSON(w, 200, map[string]any{"items": items})
 }
 

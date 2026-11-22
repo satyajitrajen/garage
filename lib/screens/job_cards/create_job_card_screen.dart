@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/customer.dart';
@@ -222,8 +222,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
     final jobCard = JobCard(
       id: existing?.id ?? const Uuid().v4(),
       // Numbers are generated only for new job cards.
-      jobCardNumber:
-          existing?.jobCardNumber ?? provider.generateJobCardNumber(),
+      jobCardNumber: existing?.jobCardNumber ?? '',
       customerId: existing?.customerId ?? widget.customer!.id,
       vehicleId: existing?.vehicleId ?? widget.vehicle!.id,
       customerComplaints: _complaints,
@@ -308,8 +307,8 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _isEditing ? 'Edit Job Card' : 'New Job Card',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          _isEditing ? 'Edit job' : 'New job',
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
       body: Form(
@@ -350,7 +349,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                         children: [
                           Text(
                             vehicle?.registrationNumber ?? 'Vehicle',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.title,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.5,
@@ -359,7 +358,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                           const SizedBox(height: 2),
                           Text(
                             '${vehicle?.displayName ?? '—'} • ${customer?.name ?? '—'}',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.body,
                               color: palette.textSecondary,
                             ),
@@ -368,7 +367,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                             const SizedBox(height: 2),
                             Text(
                               '${widget.existing!.jobCardNumber} • customer & vehicle locked',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 color: palette.textMuted,
                               ),
@@ -503,14 +502,14 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                           children: [
                             Text(
                               'Promised Delivery Time',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 color: palette.textMuted,
                               ),
                             ),
                             Text(
                               AppDateFormatter.formatDateTime(_promisedDate),
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.subtitle,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -532,7 +531,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
               // Customer Complaints / Demands
               Text(
                 'Customer Complaints & Voice',
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.title,
                   fontWeight: FontWeight.w700,
                 ),
@@ -581,7 +580,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                         Expanded(
                           child: Text(
                             entry.value,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.body,
                               fontWeight: FontWeight.w500,
                             ),
@@ -611,7 +610,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                   Expanded(
                     child: Text(
                       'Inspection & Vehicle Health Checklist',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                       ),
@@ -655,7 +654,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                         value: checked,
                         title: Text(
                           key,
-                          style: GoogleFonts.poppins(fontSize: AppText.body),
+                          style: AppFonts.body(fontSize: AppText.body),
                         ),
                         activeColor: palette.paid,
                         dense: true,
@@ -679,7 +678,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                   Expanded(
                     child: Text(
                       'Work Items & Parts (${_selectedItems.length})',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                       ),
@@ -712,7 +711,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                       dense: true,
                       title: Text(
                         item.name,
-                        style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                        style: AppFonts.body(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
                         '${item.quantity} x ${CurrencyFormatter.format(item.unitPrice)}'
@@ -723,7 +722,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                           : () => _editSelectedItem(entry.key),
                       trailing: Text(
                         CurrencyFormatter.format(item.totalAmount),
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontWeight: FontWeight.w700,
                           color: palette.primary,
                         ),
@@ -753,7 +752,7 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
                   labelText: 'Est. cost note (optional)',
                   hintText: 'e.g. Approx 4,000 depending on parts availability',
                   prefixIcon: Icon(
-                    Icons.request_quote_rounded,
+                    Icons.description_rounded,
                     color: palette.primary,
                   ),
                 ),

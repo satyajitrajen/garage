@@ -13,6 +13,9 @@ class CurrencyFormatter {
     decimalDigits: 2,
   );
 
+  /// Bills and estimates show paise. Lists keep whole rupees via [format].
+  static String formatBill(double amount) => format(amount, showDecimals: true);
+
   static String format(double amount, {bool showDecimals = false}) {
     if (showDecimals) {
       return _decimalCurrencyFormat.format(amount);

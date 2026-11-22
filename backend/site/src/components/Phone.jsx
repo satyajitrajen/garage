@@ -24,9 +24,17 @@ export function HomeScreen() {
         <p className="ps-garage">Demo Auto Works</p>
         <p className="ps-muted">Thu, 08 Oct</p>
         <div className="ps-trial">Trial: 14 days left</div>
-        <div className="ps-row2">
-          <span className="ps-btn ps-btn-red">+ New job card</span>
-          <span className="ps-btn">Quick bill</span>
+        <div className="ps-card" style={{ marginBottom: 8, padding: '10px 12px' }}>
+          <span className="ps-muted ps-block">Customer</span>
+          <b>Select customer</b>
+          <span className="ps-muted ps-block" style={{ marginTop: 6 }}>
+            Vehicle
+          </span>
+          <b>Select vehicle</b>
+          <div className="ps-row2" style={{ marginTop: 8 }}>
+            <span className="ps-btn ps-btn-red">Quick bill</span>
+            <span className="ps-btn">New job</span>
+          </div>
         </div>
         <div className="ps-card ps-money">
           <div>
@@ -171,7 +179,7 @@ export function BillScreen() {
 function TabBar({ active }) {
   return (
     <div className="ps-tabs" aria-hidden="true">
-      {['Home', 'Jobs', 'Clients', 'Bills', 'More'].map((t) => (
+      {['Home', 'Jobs', 'Customers', 'Bills', 'Profile'].map((t) => (
         <span key={t} className={t === active ? 'on' : ''}>
           {t}
         </span>

@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
@@ -152,7 +152,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       children: [
         Text(
           'Receipt photo',
-          style: GoogleFonts.poppins(
+          style: AppFonts.body(
             fontSize: AppText.body,
             fontWeight: FontWeight.w600,
           ),
@@ -347,7 +347,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       appBar: AppBar(
         title: Text(
           _isEditing ? 'Edit Garage Expense' : 'Add Garage Expense',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
       body: Form(
@@ -360,7 +360,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               // Expense Category Picker
               Text(
                 'Expense Category *',
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.subtitle,
                   fontWeight: FontWeight.w700,
                 ),
@@ -425,7 +425,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               TextFormField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.headline,
                   fontWeight: FontWeight.w700,
                 ),
@@ -477,14 +477,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                                 children: [
                                   Text(
                                     'Expense Date',
-                                    style: GoogleFonts.poppins(
+                                    style: AppFonts.body(
                                       fontSize: AppText.label,
                                       color: palette.textMuted,
                                     ),
                                   ),
                                   Text(
                                     AppDateFormatter.formatDate(_expenseDate),
-                                    style: GoogleFonts.poppins(
+                                    style: AppFonts.body(
                                       fontSize: AppText.subtitle,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -509,7 +509,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               // Paid Via (Payment Mode)
               Text(
                 'Paid Via Mode',
-                style: GoogleFonts.poppins(
+                style: AppFonts.body(
                   fontSize: AppText.subtitle,
                   fontWeight: FontWeight.w700,
                 ),

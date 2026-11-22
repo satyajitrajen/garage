@@ -44,7 +44,7 @@ func (s *Server) createMember(w http.ResponseWriter, r *http.Request) {
 	}
 	garageID := auth.GarageID(r.Context())
 
-	existing, err := s.Store.UserByEmail(r.Context(), req.Email)
+	_, err := s.Store.UserByEmail(r.Context(), req.Email)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		if len(req.Password) < 8 {
@@ -56,6 +56,13 @@ func (s *Server) createMember(w http.ResponseWriter, r *http.Request) {
 			httputil.Error(w, 500, "internal", "could not hash password")
 			return
 		}
+		if err := s.Store.AssertPlanLimit(r.Context(), garageID, "staff"); errors.Is(err, store.ErrLocked) {
+			httputil.Error(w, 422, "unprocessable", "plan limit reached")
+			return
+		} else if err != nil {
+			httputil.Error(w, 500, "internal", "could not check plan limit")
+			return
+		}
 		member, err := s.Store.CreateUserWithMembership(r.Context(), garageID, req.Email, hash, req.Name, req.Permissions)
 		if err != nil {
 			s.writeMemberStoreError(w, err)
@@ -65,16 +72,7 @@ func (s *Server) createMember(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		httputil.Error(w, 500, "internal", "could not look up user")
 	default:
-		if _, err := s.Store.MembershipFor(r.Context(), garageID, existing.ID); err == nil {
-			httputil.Error(w, 409, "conflict", "user is already a member of this garage")
-			return
-		}
-		member, err := s.Store.CreateMembership(r.Context(), garageID, existing.ID, "staff", req.Permissions)
-		if err != nil {
-			s.writeMemberStoreError(w, err)
-			return
-		}
-		httputil.JSON(w, 201, member)
+		httputil.Error(w, 409, "conflict", "an account with this email already exists; send an invite instead")
 	}
 }
 
@@ -148,6 +146,10 @@ func (s *Server) updateMember(w http.ResponseWriter, r *http.Request) {
 	member, err := s.Store.UpdateMember(r.Context(), garageID, userID, patch)
 	if errors.Is(err, store.ErrNotFound) {
 		httputil.Error(w, 404, "not_found", "member not found")
+		return
+	}
+	if errors.Is(err, store.ErrLocked) {
+		httputil.Error(w, 422, "unprocessable", "password can be reset only when this garage is the user's only membership")
 		return
 	}
 	if err != nil {

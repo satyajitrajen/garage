@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/api/api_exception.dart';
@@ -82,7 +82,21 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
       });
     } else {
       setState(() {
-        _currentItems.add(item.copyWith(id: const Uuid().v4(), quantity: 1));
+        // No GSTIN → the garage can't charge GST, whatever rate the price
+        // list item was saved with.
+        final noGstin = context
+            .read<GarageProvider>()
+            .profile
+            .gstin
+            .trim()
+            .isEmpty;
+        _currentItems.add(
+          item.copyWith(
+            id: const Uuid().v4(),
+            quantity: 1,
+            taxPercent: noGstin ? 0 : null,
+          ),
+        );
       });
     }
     // No snackbar: the selected-items header and the Done button count already
@@ -143,7 +157,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
       discountPercent: discount,
       taxPercent:
           _customTaxPercent ??
-          context.read<GarageProvider>().config.defaultTaxPercent,
+          context.read<GarageProvider>().defaultBillTaxPercent,
       isLabour: _customIsLabour || _customCategory == ItemCategory.labour,
     );
 
@@ -263,7 +277,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                         Expanded(
                           child: Text(
                             'Add Custom Item / Service',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.title,
                               fontWeight: FontWeight.w700,
                             ),
@@ -337,7 +351,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                     const SizedBox(height: 14),
                     Text(
                       'Category',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.caption,
                         fontWeight: FontWeight.w600,
                       ),
@@ -376,7 +390,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                     const SizedBox(height: 14),
                     Text(
                       'GST rate',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.caption,
                         fontWeight: FontWeight.w600,
                       ),
@@ -386,7 +400,10 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                       builder: (context) {
                         final config = context.read<GarageProvider>().config;
                         final selectedRate =
-                            _customTaxPercent ?? config.defaultTaxPercent;
+                            _customTaxPercent ??
+                            context
+                                .read<GarageProvider>()
+                                .defaultBillTaxPercent;
                         final rates =
                             config.taxPercentOptions.contains(selectedRate)
                             ? config.taxPercentOptions
@@ -413,8 +430,9 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                               ),
                               checkmarkColor: palette.primary,
                               onSelected: (selected) {
-                                if (selected)
+                                if (selected) {
                                   setSheetState(() => _customTaxPercent = rate);
+                                }
                               },
                             );
                           }).toList(),
@@ -428,7 +446,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                       activeColor: palette.primary,
                       title: Text(
                         'Count as Labour / Service Charge',
-                        style: GoogleFonts.poppins(fontSize: AppText.body),
+                        style: AppFonts.body(fontSize: AppText.body),
                       ),
                       onChanged: (val) {
                         setSheetState(() => _customIsLabour = val ?? false);
@@ -442,7 +460,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                         activeColor: palette.primary,
                         title: Text(
                           'Save to price list for next time',
-                          style: GoogleFonts.poppins(fontSize: AppText.body),
+                          style: AppFonts.body(fontSize: AppText.body),
                         ),
                         onChanged: (val) {
                           setSheetState(
@@ -498,10 +516,11 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
 
     final partsSubtotal = _currentItems
         .where((i) => !i.isLabour)
-        .fold(0.0, (sum, i) => sum + i.totalAmount);
+        .fold(0.0, (sum, i) => sum + i.taxableAmount);
     final labourSubtotal = _currentItems
         .where((i) => i.isLabour)
-        .fold(0.0, (sum, i) => sum + i.totalAmount);
+        .fold(0.0, (sum, i) => sum + i.taxableAmount);
+    final gstTotal = _currentItems.fold(0.0, (sum, i) => sum + i.taxAmount);
     final totalAmount = _currentItems.fold(
       0.0,
       (sum, i) => sum + i.totalAmount,
@@ -511,7 +530,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
       appBar: AppBar(
         title: Text(
           widget.title,
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
         actions: [
           TextButton.icon(
@@ -522,7 +541,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
             ),
             label: Text(
               'Custom Item',
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 color: palette.primary,
                 fontWeight: FontWeight.w600,
               ),
@@ -555,7 +574,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                           Expanded(
                             child: Text(
                               'Selected Work Items (${_currentItems.length})',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.subtitle,
                                 fontWeight: FontWeight.w700,
                                 color: palette.textPrimary,
@@ -573,7 +592,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                               ),
                               child: Text(
                                 'Clear All',
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.caption,
                                   color: palette.pending,
                                   fontWeight: FontWeight.w600,
@@ -625,7 +644,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                                           Expanded(
                                             child: Text(
                                               item.name,
-                                              style: GoogleFonts.poppins(
+                                              style: AppFonts.body(
                                                 fontSize: AppText.caption,
                                                 fontWeight: FontWeight.w700,
                                               ),
@@ -663,7 +682,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                                                 children: [
                                                   Text(
                                                     '@ ${CurrencyFormatter.format(item.unitPrice)}',
-                                                    style: GoogleFonts.poppins(
+                                                    style: AppFonts.body(
                                                       fontSize: AppText.label,
                                                       color: palette.textMuted,
                                                     ),
@@ -672,7 +691,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                                                     CurrencyFormatter.format(
                                                       item.totalAmount,
                                                     ),
-                                                    style: GoogleFonts.poppins(
+                                                    style: AppFonts.body(
                                                       fontSize: AppText.body,
                                                       fontWeight:
                                                           FontWeight.w700,
@@ -716,7 +735,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                                                     ),
                                                 child: Text(
                                                   formatQuantity(item.quantity),
-                                                  style: GoogleFonts.poppins(
+                                                  style: AppFonts.body(
                                                     fontWeight: FontWeight.w700,
                                                     fontSize: AppText.caption,
                                                   ),
@@ -760,7 +779,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                         const SizedBox(height: 4),
                         Text(
                           'Tap an item to edit its price',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.label,
                             color: palette.textMuted,
                           ),
@@ -786,7 +805,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                   controller: _tabController,
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
-                  labelStyle: GoogleFonts.poppins(
+                  labelStyle: AppFonts.body(
                     fontWeight: FontWeight.w600,
                     fontSize: AppText.body,
                   ),
@@ -837,24 +856,32 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                       children: [
                         Text(
                           'Parts: ${CurrencyFormatter.format(partsSubtotal)}',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.label,
                             color: palette.textSecondary,
                           ),
                         ),
                         Text(
                           'Labour: ${CurrencyFormatter.format(labourSubtotal)}',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.label,
                             color: palette.textSecondary,
                           ),
                         ),
+                        if (gstTotal > 0)
+                          Text(
+                            'GST: ${CurrencyFormatter.format(gstTotal)}',
+                            style: AppFonts.body(
+                              fontSize: AppText.label,
+                              color: palette.textSecondary,
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
                       CurrencyFormatter.format(totalAmount),
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.headline,
                         fontWeight: FontWeight.w700,
                         color: palette.primary,
@@ -917,7 +944,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                       '"Save to price list" to reuse it.'
                 : 'No items found in this category',
             textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(color: context.palette.textMuted),
+            style: AppFonts.body(color: context.palette.textMuted),
           ),
         ),
       );
@@ -950,9 +977,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                         ? palette.inProgress.withOpacity(0.12)
                         : palette.primary.withOpacity(0.12),
                     child: Icon(
-                      item.isLabour
-                          ? Icons.build_rounded
-                          : Icons.precision_manufacturing_rounded,
+                      item.category.icon,
                       color: item.isLabour
                           ? palette.inProgress
                           : palette.primary,
@@ -968,7 +993,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                           item.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.subtitle,
                             fontWeight: FontWeight.w700,
                           ),
@@ -978,7 +1003,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                           meta,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.label,
                             color: palette.textMuted,
                           ),
@@ -989,7 +1014,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                             children: [
                               TextSpan(
                                 text: CurrencyFormatter.format(item.unitPrice),
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.subtitle,
                                   fontWeight: FontWeight.w700,
                                   color: palette.primary,
@@ -997,7 +1022,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                               ),
                               TextSpan(
                                 text: ' / ${item.unit}',
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.label,
                                   color: palette.textMuted,
                                 ),
@@ -1010,10 +1035,59 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                       ],
                     ),
                   ),
-                  IconButton.filledTonal(
-                    tooltip: 'Add',
-                    onPressed: () => _addCatalogueItem(item),
-                    icon: const Icon(Icons.add_rounded, size: 20),
+                  Builder(
+                    builder: (context) {
+                      // Show how many are already on the job so the row
+                      // visibly changes after tapping +.
+                      final added = _currentItems
+                          .where((i) => i.name == item.name)
+                          .fold<double>(0, (sum, i) => sum + i.quantity);
+                      if (added == 0) {
+                        return IconButton.filledTonal(
+                          tooltip: 'Add',
+                          onPressed: () => _addCatalogueItem(item),
+                          icon: const Icon(Icons.add_rounded, size: 20),
+                        );
+                      }
+                      return Semantics(
+                        label:
+                            'Added ${formatQuantity(added)}, tap to add one more',
+                        button: true,
+                        child: InkWell(
+                          onTap: () => _addCatalogueItem(item),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.paid.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 16,
+                                  color: palette.paid,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '×${formatQuantity(added)}',
+                                  style: AppFonts.body(
+                                    fontSize: AppText.caption,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.paid,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

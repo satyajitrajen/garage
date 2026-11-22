@@ -52,16 +52,16 @@ class MockGarageRepository implements GarageRepository {
     required List<AttendanceRecord> attendance,
     required List<SalaryAdvance> salaryAdvances,
     required List<MaintenanceItem> catalog,
-  })  : _customers = customers,
-        _vehicles = vehicles,
-        _staff = staff,
-        _jobCards = jobCards,
-        _quotations = quotations,
-        _invoices = invoices,
-        _expenses = expenses,
-        _attendance = attendance,
-        _salaryAdvances = salaryAdvances,
-        _catalog = catalog;
+  }) : _customers = customers,
+       _vehicles = vehicles,
+       _staff = staff,
+       _jobCards = jobCards,
+       _quotations = quotations,
+       _invoices = invoices,
+       _expenses = expenses,
+       _attendance = attendance,
+       _salaryAdvances = salaryAdvances,
+       _catalog = catalog;
 
   // Profile & config
 
@@ -78,7 +78,9 @@ class MockGarageRepository implements GarageRepository {
 
   @override
   Future<(GarageProfile, AppConfig)> updateSettings(
-      GarageProfile profile, AppConfig config) async {
+    GarageProfile profile,
+    AppConfig config,
+  ) async {
     _profile = profile;
     _config = config;
     return (profile, config);

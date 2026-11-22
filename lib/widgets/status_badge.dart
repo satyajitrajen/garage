@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import '../models/expense.dart';
 import '../models/invoice.dart';
 import '../models/job_card.dart';
@@ -11,7 +11,6 @@ import '../theme/app_text.dart';
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color color;
-  final IconData? icon;
   final bool isCompact;
 
   /// Palette-backed color resolver used by the named status factories.
@@ -22,48 +21,40 @@ class StatusBadge extends StatelessWidget {
   /// of baked-in light-theme constants. Direct constructions that pass
   /// [color] explicitly (e.g. `StatusBadge.forExpenseCategory`) keep the
   /// original mechanic: one color drives the 12%-alpha background, the 25%-
-  /// alpha border, the icon and the text.
+  /// alpha border and the text.
   final Color Function(AppPalette palette)? paletteColor;
 
   const StatusBadge({
     super.key,
     required this.label,
     required this.color,
-    this.icon,
     this.isCompact = false,
   }) : paletteColor = null;
 
   const StatusBadge._themed({
     required this.label,
-    this.icon,
     this.isCompact = false,
     required this.paletteColor,
-  }) : color = Colors.transparent; // placeholder; resolved from palette in build
+  }) : color =
+           Colors.transparent; // placeholder; resolved from palette in build
 
   factory StatusBadge.fromInvoiceStatus(InvoiceStatus status) {
     switch (status) {
       case InvoiceStatus.paid:
-        return StatusBadge._themed(
-          label: 'PAID',
-          icon: Icons.check_circle_outline_rounded,
-          paletteColor: (p) => p.paid,
-        );
+        return StatusBadge._themed(label: 'PAID', paletteColor: (p) => p.paid);
       case InvoiceStatus.partial:
         return StatusBadge._themed(
           label: 'PARTIAL',
-          icon: Icons.timelapse_rounded,
           paletteColor: (p) => p.partial,
         );
       case InvoiceStatus.pending:
         return StatusBadge._themed(
           label: 'PENDING',
-          icon: Icons.error_outline_rounded,
           paletteColor: (p) => p.pending,
         );
       case InvoiceStatus.cancelled:
         return StatusBadge._themed(
           label: 'CANCELLED',
-          icon: Icons.cancel_outlined,
           paletteColor: (p) => p.textMuted,
         );
     }
@@ -73,44 +64,37 @@ class StatusBadge extends StatelessWidget {
     switch (status) {
       case JobStatus.received:
         return StatusBadge._themed(
-          label: status.shortName.toUpperCase(),
-          icon: Icons.input_rounded,
+          label: status.shortName,
           paletteColor: (p) => p.received,
         );
       case JobStatus.inspection:
         return StatusBadge._themed(
-          label: status.shortName.toUpperCase(),
-          icon: Icons.search_rounded,
+          label: status.shortName,
           paletteColor: (p) => p.accent,
         );
       case JobStatus.inProgress:
         return StatusBadge._themed(
-          label: status.shortName.toUpperCase(),
-          icon: Icons.build_rounded,
+          label: status.shortName,
           paletteColor: (p) => p.inProgress,
         );
       case JobStatus.waitingParts:
         return StatusBadge._themed(
-          label: status.shortName.toUpperCase(),
-          icon: Icons.hourglass_top_rounded,
+          label: status.shortName,
           paletteColor: (p) => p.partial,
         );
       case JobStatus.readyForDelivery:
         return StatusBadge._themed(
-          label: status.shortName.toUpperCase(),
-          icon: Icons.thumb_up_alt_outlined,
+          label: status.shortName,
           paletteColor: (p) => p.ready,
         );
       case JobStatus.delivered:
         return StatusBadge._themed(
-          label: status.shortName.toUpperCase(),
-          icon: Icons.verified_rounded,
+          label: status.shortName,
           paletteColor: (p) => p.delivered,
         );
       case JobStatus.cancelled:
         return StatusBadge._themed(
-          label: status.shortName.toUpperCase(),
-          icon: Icons.close_rounded,
+          label: status.shortName,
           paletteColor: (p) => p.textMuted,
         );
     }
@@ -121,31 +105,26 @@ class StatusBadge extends StatelessWidget {
       case QuotationStatus.draft:
         return StatusBadge._themed(
           label: 'DRAFT',
-          icon: Icons.edit_note_rounded,
           paletteColor: (p) => p.textMuted,
         );
       case QuotationStatus.sent:
         return StatusBadge._themed(
           label: 'SENT',
-          icon: Icons.send_rounded,
           paletteColor: (p) => p.accent,
         );
       case QuotationStatus.approved:
         return StatusBadge._themed(
           label: 'APPROVED',
-          icon: Icons.check_circle_rounded,
           paletteColor: (p) => p.paid,
         );
       case QuotationStatus.converted:
         return StatusBadge._themed(
           label: 'CONVERTED',
-          icon: Icons.swap_horiz_rounded,
           paletteColor: (p) => p.received,
         );
       case QuotationStatus.rejected:
         return StatusBadge._themed(
           label: 'DECLINED',
-          icon: Icons.close_rounded,
           paletteColor: (p) => p.pending,
         );
     }
@@ -187,10 +166,7 @@ class StatusBadge extends StatelessWidget {
     // Defensive fallback: if a future ExpenseCategory value is missing from
     // the palette map, render muted instead of crashing on a null color.
     final color = palette.categoryColors[category] ?? palette.textMuted;
-    return StatusBadge(
-      label: category.displayName,
-      color: color,
-    );
+    return StatusBadge(label: category.displayName, color: color);
   }
 
   /// 'IN PROGRESS' -> 'In progress'. Compact attendance codes stay as-is.
@@ -218,7 +194,7 @@ class StatusBadge extends StatelessWidget {
         isCompact ? label : _sentenceCase(label),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.poppins(
+        style: AppFonts.body(
           color: resolvedColor,
           fontSize: AppText.label,
           fontWeight: FontWeight.w500,

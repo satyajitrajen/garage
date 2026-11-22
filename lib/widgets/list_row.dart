@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 
 import '../theme/app_palette.dart';
 import '../theme/app_text.dart';
@@ -35,7 +35,7 @@ class ListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     TextStyle muted(double size) =>
-        GoogleFonts.poppins(fontSize: size, color: palette.textSecondary);
+        AppFonts.body(fontSize: size, color: palette.textSecondary);
     return Material(
       color: palette.surface,
       child: InkWell(
@@ -51,29 +51,42 @@ class ListRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (overline != null)
-                      Text(overline!,
-                          style: GoogleFonts.poppins(
-                              fontSize: AppText.label, color: palette.textMuted)),
-                    Text(title,
+                      Text(
+                        overline!,
+                        style: AppFonts.body(
+                          fontSize: AppText.label,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.body(
+                        fontSize: AppText.body,
+                        fontWeight: FontWeight.w600,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
-                            fontSize: AppText.body,
-                            fontWeight: FontWeight.w600,
-                            color: palette.textPrimary)),
-                    if (subtitle != null)
-                      Text(subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: muted(AppText.caption)),
+                        style: muted(AppText.caption),
+                      ),
                     if (detail != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(detail!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
-                                fontSize: AppText.label, color: palette.textMuted)),
+                        child: Text(
+                          detail!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.body(
+                            fontSize: AppText.label,
+                            color: palette.textMuted,
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -105,11 +118,14 @@ class RowAmount extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Text(text,
-      style: GoogleFonts.poppins(
-          fontSize: AppText.body,
-          fontWeight: FontWeight.w600,
-          color: color ?? context.palette.textPrimary));
+  Widget build(BuildContext context) => Text(
+    text,
+    style: AppFonts.body(
+      fontSize: AppText.body,
+      fontWeight: FontWeight.w600,
+      color: color ?? context.palette.textPrimary,
+    ),
+  );
 }
 
 /// Hairline between [ListRow]s, inset to the text column.

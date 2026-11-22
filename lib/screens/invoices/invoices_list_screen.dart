@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
@@ -10,13 +10,15 @@ import '../../utils/currency_formatter.dart';
 import '../../utils/date_formatter.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../../widgets/gradient_button.dart';
+import '../../widgets/premium_widgets.dart';
 import '../../widgets/search_bar_widget.dart';
-import '../../widgets/list_row.dart';
 import '../../widgets/status_badge.dart';
 import '../customers/customers_list_screen.dart';
 import '../vehicles/vehicle_selection_screen.dart';
 import 'invoice_preview_screen.dart';
 import '../../theme/app_text.dart';
+import '../../widgets/nav_bar_inset.dart';
+import '../../widgets/garage_refresh.dart';
 
 class InvoicesListScreen extends StatefulWidget {
   const InvoicesListScreen({super.key});
@@ -80,112 +82,103 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Bills',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
-        ),
+        title: Text('Bills', style: AppFonts.body(fontWeight: FontWeight.w700)),
       ),
       // Empty list: its empty state already has the Add button.
       floatingActionButton: provider.invoices.isEmpty
           ? null
-          : PermissionGate(
-              permission: Permissions.invoicesManage,
-              child: GradientFloatingActionButton(
-                onPressed: _createNewInvoice,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('New Bill'),
+          : AboveNavBar(
+              child: PermissionGate(
+                permission: Permissions.invoicesManage,
+                child: GradientFloatingActionButton(
+                  onPressed: _createNewInvoice,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New bill'),
+                ),
               ),
             ),
+      backgroundColor: palette.background,
       body: Column(
         children: [
-          // Top Summary KPI Strip
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            // Alt-surface strip: cardAlt is exactly the old light value
-            // (0xFFF1F5F9) with a matching dark-mode alt surface.
-            color: palette.cardAlt,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(
               children: [
-                _buildKpiItem(
-                  'Billed',
-                  CurrencyFormatter.format(totalInvoiced),
-                  null,
+                PremiumStatTile(
+                  label: 'Billed',
+                  value: CurrencyFormatter.format(totalInvoiced),
+                  icon: Icons.receipt_long_outlined,
+                  iconColor: palette.primary,
+                  iconBg: palette.primary.withValues(alpha: 0.10),
+                  valueColor: palette.textPrimary,
                 ),
-                _buildKpiItem(
-                  'Collected',
-                  CurrencyFormatter.format(totalCollected),
-                  null,
+                const SizedBox(width: 8),
+                PremiumStatTile(
+                  label: 'Collected',
+                  value: CurrencyFormatter.format(totalCollected),
+                  icon: Icons.payments_outlined,
+                  iconColor: palette.paid,
+                  iconBg: palette.paid.withValues(alpha: 0.12),
+                  valueColor: palette.paid,
                 ),
-                _buildKpiItem(
-                  'Due',
-                  CurrencyFormatter.format(totalPending),
-                  totalPending > 0 ? palette.pending : null,
+                const SizedBox(width: 8),
+                PremiumStatTile(
+                  label: 'Due',
+                  value: CurrencyFormatter.format(totalPending),
+                  icon: Icons.groups_outlined,
+                  iconColor: palette.pending,
+                  iconBg: palette.pending.withValues(alpha: 0.12),
+                  valueColor: palette.pending,
                 ),
               ],
             ),
           ),
-
-          // Search Bar
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: CustomSearchBar(
               controller: _searchController,
               hintText: 'Search by bill #, customer, plate...',
               onChanged: (val) => setState(() => _searchQuery = val),
             ),
           ),
-
-          // Tabs
           TabBar(
             controller: _tabController,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            labelStyle: GoogleFonts.poppins(
-              fontWeight: FontWeight.w600,
-              fontSize: AppText.body,
+            labelStyle: AppFonts.body(
+              fontWeight: FontWeight.w700,
+              fontSize: AppText.caption,
             ),
-            tabs: const [
-              Tab(text: 'All Bills'),
-              Tab(text: 'Paid'),
-              Tab(text: 'Partial'),
-              Tab(text: 'Pending'),
-              Tab(text: 'Cancelled'),
+            tabs: [
+              Tab(text: 'All Bills (${provider.invoices.length})'),
+              Tab(
+                text:
+                    'Paid (${provider.invoices.where((i) => i.status == InvoiceStatus.paid).length})',
+              ),
+              Tab(
+                text:
+                    'Partial (${provider.invoices.where((i) => i.status == InvoiceStatus.partial).length})',
+              ),
+              Tab(
+                text:
+                    'Pending (${provider.invoices.where((i) => i.status == InvoiceStatus.pending).length})',
+              ),
+              Tab(
+                text:
+                    'Cancelled (${provider.invoices.where((i) => i.status == InvoiceStatus.cancelled).length})',
+              ),
             ],
           ),
 
           // Invoices List View
           Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: _tabFilters.map((filter) {
-                return _buildInvoicesList(provider, filter);
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildKpiItem(String label, String value, Color? color) {
-    final palette = context.palette;
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: GoogleFonts.poppins(
-              fontSize: AppText.label,
-              color: palette.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: GoogleFonts.poppins(
-              fontSize: AppText.body,
-              fontWeight: FontWeight.w700,
-              color: color ?? palette.textPrimary,
+            child: GarageRefresh(
+              child: TabBarView(
+                controller: _tabController,
+                children: _tabFilters.map((filter) {
+                  return _buildInvoicesList(provider, filter);
+                }).toList(),
+              ),
             ),
           ),
         ],
@@ -216,19 +209,20 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
     if (filtered.isEmpty) {
       return EmptyStateWidget(
         icon: Icons.receipt_long_outlined,
-        title: 'No Bills Found',
+        title: 'No bills found',
         description: filter != null
             ? 'No bills with status "${filter.displayName}".'
             : 'No bills yet. Create a bill for serviced vehicles.',
-        buttonText: 'Create Bill',
+        buttonText: 'New bill',
         onButtonPressed: _createNewInvoice,
       );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.only(top: 8, bottom: 120),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
       itemCount: filtered.length,
-      separatorBuilder: (_, _) => const RowDivider(),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final inv = filtered[index];
         final customer = provider.getCustomerById(inv.customerId);
@@ -236,32 +230,68 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
         final open =
             inv.balanceDue > 0 && inv.status != InvoiceStatus.cancelled;
 
-        return ListRow(
-          overline:
-              '${inv.invoiceNumber} · ${AppDateFormatter.formatDate(inv.invoiceDate)}',
-          title: customer?.name ?? 'Customer',
-          subtitle: [
-            vehicle?.registrationNumber,
-            vehicle?.displayName,
-          ].whereType<String>().join(' · '),
-          trailingTop: RowAmount(CurrencyFormatter.format(inv.grandTotal)),
-          trailingBottom: open
-              ? Text(
-                  inv.isOverdue
-                      ? 'Overdue · ${CurrencyFormatter.format(inv.balanceDue)}'
-                      : '${CurrencyFormatter.format(inv.balanceDue)} due',
-                  style: GoogleFonts.poppins(
-                    fontSize: AppText.label,
-                    fontWeight: FontWeight.w500,
-                    color: inv.isOverdue ? palette.absent : palette.pending,
-                  ),
-                )
-              : StatusBadge.fromInvoiceStatus(inv.status),
+        return PremiumCard(
+          padding: const EdgeInsets.all(14),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => InvoicePreviewScreen(invoiceId: inv.id),
             ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${inv.invoiceNumber} · ${AppDateFormatter.formatDate(inv.invoiceDate)}',
+                      style: AppFonts.body(
+                        fontSize: AppText.label,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ),
+                  open
+                      ? DueAmountChip(
+                          inv.isOverdue
+                              ? 'Overdue'
+                              : '${CurrencyFormatter.format(inv.balanceDue)} due',
+                        )
+                      : StatusBadge.fromInvoiceStatus(inv.status),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                customer?.name ?? 'Customer',
+                style: AppFonts.body(
+                  fontSize: AppText.body,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  vehicle?.registrationNumber,
+                  vehicle?.displayName,
+                ].whereType<String>().join(' · '),
+                style: AppFonts.body(
+                  fontSize: AppText.caption,
+                  color: palette.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  CurrencyFormatter.format(inv.grandTotal),
+                  style: AppFonts.display(
+                    fontSize: AppText.title,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },

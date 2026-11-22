@@ -171,33 +171,19 @@ func TestCreateMemberExistingUser(t *testing.T) {
 	b := registerOwner(t, "b")
 	bGarage := b.Memberships[0].GarageID
 
-	// Garage B's owner adds garage A's owner (existing user, password ignored),
-	// granting staff.manage so the multi-garage token can be exercised below.
-	status, data, member := createMember(t, b, bGarage, map[string]any{
+	// An existing account is not attached. The owner sends an invite instead.
+	status, data, _ := createMember(t, b, bGarage, map[string]any{
 		"name": "Owner A", "email": "owner-a@test.dev", "password": "ignored-pw",
 		"permissions": []string{"staff.manage"},
 	})
-	if status != 201 {
+	if status != 409 {
 		t.Fatalf("existing-user member: status %d body %s", status, data)
 	}
-	if member.UserID != a.User.ID {
-		t.Fatalf("must reuse the existing user, got %+v", member)
-	}
-
-	status, data, _ = createMember(t, b, bGarage, map[string]any{
-		"name": "Owner A", "email": "owner-a@test.dev",
-	})
-	if status != 409 {
-		t.Fatalf("double membership: status %d body %s", status, data)
-	}
-	if _, message := decodeError(t, data); !strings.Contains(message, "already a member") {
+	if _, message := decodeError(t, data); !strings.Contains(message, "send an invite") {
 		t.Fatalf("message = %s", message)
 	}
-
-	// Multi-garage: A's token can now resolve B's garage too.
-	status, _ = doJSON(t, "GET", membersURL(bGarage), a.AccessToken, bGarage, nil)
-	if status != 200 {
-		t.Fatalf("A should be a member of B's garage now: status %d", status)
+	if a.User.ID == "" {
+		t.Fatal("owner A was not registered")
 	}
 }
 

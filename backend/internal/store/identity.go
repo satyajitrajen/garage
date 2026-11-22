@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -249,6 +250,17 @@ func (s *Store) DeleteUserAccount(ctx context.Context, userID string) ([]string,
 		return nil, err
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
+	var due bool
+	err = tx.QueryRow(ctx,
+		`SELECT true FROM users
+		 WHERE id = $1 AND deletion_scheduled_at IS NOT NULL AND deletion_scheduled_at <= now()
+		 FOR UPDATE`, userID).Scan(&due)
+	if err != nil {
+		if errors.Is(mapPGError(err), ErrNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, mapPGError(err)
+	}
 	rows, err := tx.Query(ctx,
 		`DELETE FROM garages g
 		 WHERE g.id IN (SELECT garage_id FROM memberships WHERE user_id = $1 AND role = 'owner')
@@ -271,8 +283,14 @@ func (s *Store) DeleteUserAccount(ctx context.Context, userID string) ([]string,
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID); err != nil {
+	tag, err := tx.Exec(ctx,
+		`DELETE FROM users
+		 WHERE id = $1 AND deletion_scheduled_at IS NOT NULL AND deletion_scheduled_at <= now()`, userID)
+	if err != nil {
 		return nil, mapPGError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, ErrNotFound
 	}
 	return deleted, tx.Commit(ctx)
 }

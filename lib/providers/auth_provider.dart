@@ -14,8 +14,8 @@ import '../data/api/token_store.dart';
 /// exposes the server permission matrix for UI gating via [can].
 class AuthProvider extends ChangeNotifier {
   AuthProvider({ApiClient? client, TokenStore? store})
-      : _client = client ?? ApiClient(),
-        _store = store ?? TokenStore() {
+    : _client = client ?? ApiClient(),
+      _store = store ?? TokenStore() {
     _client.onUnauthorized = refresh;
   }
 
@@ -44,6 +44,9 @@ class AuthProvider extends ChangeNotifier {
 
   bool get isAuthenticated =>
       _user != null && (_client.accessToken?.isNotEmpty ?? false);
+
+  /// Whether the account's email is verified (AppGate enforces this).
+  bool get isEmailVerified => _user?.isVerified ?? false;
 
   Membership? get currentMembership {
     if (_garageId == null) return null;
@@ -82,7 +85,8 @@ class AuthProvider extends ChangeNotifier {
         if (userJson != null) {
           try {
             _user = AuthUser.fromJson(
-                jsonDecode(userJson) as Map<String, dynamic>);
+              jsonDecode(userJson) as Map<String, dynamic>,
+            );
           } catch (_) {
             _user = null;
           }
@@ -92,15 +96,19 @@ class AuthProvider extends ChangeNotifier {
             final list = jsonDecode(memJson) as List;
             _memberships = [
               for (final m in list)
-                Membership.fromJson(m as Map<String, dynamic>)
+                Membership.fromJson(m as Map<String, dynamic>),
             ];
           } catch (_) {
             _memberships = [];
           }
         }
-        // Opportunistically validate + refresh identity in background.
+        // Always refresh identity in background so memberships +
+        // email_verified_at stay in sync (persist used to omit verify).
         if (_user == null) {
           await _fetchMe();
+        } else {
+          // ignore: unawaited_futures
+          _fetchMe();
         }
       }
     } catch (_) {
@@ -120,26 +128,34 @@ class AuthProvider extends ChangeNotifier {
     await _store.writeGarageId(_garageId);
     _client.garageId = _garageId;
     if (_user != null) {
-      await _store.writeUserJson(jsonEncode({
-        'id': _user!.id,
-        'email': _user!.email,
-        'name': _user!.name,
-        'deletion_scheduled_at':
-            _user!.deletionScheduledAt?.toUtc().toIso8601String(),
-      }));
+      await _store.writeUserJson(
+        jsonEncode({
+          'id': _user!.id,
+          'email': _user!.email,
+          'name': _user!.name,
+          'deletion_scheduled_at': _user!.deletionScheduledAt
+              ?.toUtc()
+              .toIso8601String(),
+          'email_verified_at': _user!.emailVerifiedAt
+              ?.toUtc()
+              .toIso8601String(),
+        }),
+      );
     } else {
       await _store.writeUserJson(null);
     }
-    await _store.writeMembershipsJson(jsonEncode([
-      for (final m in _memberships)
-        {
-          'garage_id': m.garageId,
-          'garage_name': m.garageName,
-          'role': m.role,
-          'permissions': m.permissions,
-          'is_active': m.isActive,
-        }
-    ]));
+    await _store.writeMembershipsJson(
+      jsonEncode([
+        for (final m in _memberships)
+          {
+            'garage_id': m.garageId,
+            'garage_name': m.garageName,
+            'role': m.role,
+            'permissions': m.permissions,
+            'is_active': m.isActive,
+          },
+      ]),
+    );
   }
 
   Future<void> _clearAll() async {
@@ -196,8 +212,7 @@ class AuthProvider extends ChangeNotifier {
           'email': email.trim(),
           'password': password,
         });
-        final session =
-            LoginResponse.fromJson(json as Map<String, dynamic>);
+        final session = LoginResponse.fromJson(json as Map<String, dynamic>);
         _client.accessToken = session.accessToken;
         _client.refreshToken = session.refreshToken;
         _applySession(session);
@@ -222,8 +237,7 @@ class AuthProvider extends ChangeNotifier {
           'password': password,
           'garageName': garageName.trim(),
         });
-        final session =
-            LoginResponse.fromJson(json as Map<String, dynamic>);
+        final session = LoginResponse.fromJson(json as Map<String, dynamic>);
         _client.accessToken = session.accessToken;
         _client.refreshToken = session.refreshToken;
         _applySession(session);
@@ -253,7 +267,12 @@ class AuthProvider extends ChangeNotifier {
         raw.close();
       }
     } catch (_) {
-      await logout();
+      // Clear first. Logout's network calls must not wait on this refresh.
+      await _clearAll();
+      notifyListeners();
+      try {
+        await PushNotificationService.instance.unregister();
+      } catch (_) {}
       return false;
     }
   }
@@ -265,17 +284,21 @@ class AuthProvider extends ChangeNotifier {
       _user = AuthUser.fromJson(map['user'] as Map<String, dynamic>);
       _memberships = [
         for (final m in (map['memberships'] as List))
-          Membership.fromJson(m as Map<String, dynamic>)
+          Membership.fromJson(m as Map<String, dynamic>),
       ];
       if (_garageId == null && _memberships.isNotEmpty) {
         _garageId = _memberships.first.garageId;
         _client.garageId = _garageId;
       }
       await _persist();
+      notifyListeners();
     } catch (_) {
       // Offline at boot → keep cached identity.
     }
   }
+
+  /// Re-reads `/api/me` so memberships and verification stay current.
+  Future<void> refreshIdentity() => _fetchMe();
 
   Future<void> selectGarage(String id) async {
     _garageId = id;
@@ -294,8 +317,8 @@ class AuthProvider extends ChangeNotifier {
       'confirm': 'DELETE',
     });
     final at = DateTime.parse(
-            (json as Map<String, dynamic>)['deletion_scheduled_at'] as String)
-        .toLocal();
+      (json as Map<String, dynamic>)['deletion_scheduled_at'] as String,
+    ).toLocal();
     await logout();
     return at;
   }
@@ -316,7 +339,7 @@ class AuthProvider extends ChangeNotifier {
       try {
         await _client.postNoGarage('/api/auth/logout', {
           'refresh_token': rt,
-        });
+        }, false);
       } catch (_) {
         // Best effort.
       }
@@ -334,7 +357,9 @@ class AuthProvider extends ChangeNotifier {
     return _runBusy(() async {
       final raw = _raw();
       try {
-        await raw.postNoGarage('/api/auth/verify-request', {'email': email.trim()});
+        await raw.postNoGarage('/api/auth/verify-request', {
+          'email': email.trim(),
+        });
       } finally {
         raw.close();
       }
@@ -349,6 +374,9 @@ class AuthProvider extends ChangeNotifier {
       } finally {
         raw.close();
       }
+      // Refresh identity so callers gating on verification (AppGate) see
+      // the new email_verified_at without a re-login.
+      await _fetchMe();
     });
   }
 
@@ -377,11 +405,34 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
-  /// Accepts an invite token for the signed-in user.
-  Future<void> acceptInvite({required String token}) async {
-    await _client.post('/api/invites/${token.trim()}/accept');
+  /// Public preview of a pending invite (no auth). Returns email/role/garage_id.
+  Future<Map<String, dynamic>> previewInvite({required String token}) async {
+    final raw = ApiClient(baseUrl: ApiConfig.baseUrl);
+    try {
+      final json = await raw.get(
+        '/api/invites/${Uri.encodeComponent(token.trim())}',
+        withGarage: false,
+      );
+      return (json as Map<String, dynamic>);
+    } finally {
+      raw.close();
+    }
+  }
+
+  /// Accepts an invite token for the signed-in user and switches to that garage.
+  Future<Map<String, dynamic>> acceptInvite({required String token}) async {
+    final json = await _client.postNoGarage(
+      '/api/invites/${Uri.encodeComponent(token.trim())}/accept',
+    );
+    final inv = (json as Map<String, dynamic>);
     await _fetchMe();
-    notifyListeners();
+    final gid = inv['garage_id'] as String?;
+    if (gid != null && gid.isNotEmpty) {
+      await selectGarage(gid);
+    } else {
+      notifyListeners();
+    }
+    return inv;
   }
 
   // ---------- SaaS billing ----------
@@ -397,7 +448,9 @@ class AuthProvider extends ChangeNotifier {
   Future<Map<String, dynamic>> startCheckout({required String plan}) async {
     final gid = _garageId;
     if (gid == null || gid.isEmpty) throw StateError('No active garage');
-    final json = await _client.post('/api/garages/$gid/billing/checkout', {'plan': plan});
+    final json = await _client.post('/api/garages/$gid/billing/checkout', {
+      'plan': plan,
+    });
     return (json as Map<String, dynamic>);
   }
 
@@ -405,7 +458,8 @@ class AuthProvider extends ChangeNotifier {
   Future<void> updateName(String name) async {
     final json = await _client.patch('/api/me', {'name': name});
     _user = AuthUser.fromJson(
-        (json as Map<String, dynamic>)['user'] as Map<String, dynamic>);
+      (json as Map<String, dynamic>)['user'] as Map<String, dynamic>,
+    );
     await _persist();
     notifyListeners();
   }
@@ -428,8 +482,9 @@ class AuthProvider extends ChangeNotifier {
   Future<void> verifyApplePurchase(String transactionId) async {
     final gid = _garageId;
     if (gid == null || gid.isEmpty) throw StateError('No active garage');
-    await _client.post(
-        '/api/garages/$gid/billing/apple', {'transaction_id': transactionId});
+    await _client.post('/api/garages/$gid/billing/apple', {
+      'transaction_id': transactionId,
+    });
   }
 
   Future<void> cancelBilling() async {
@@ -477,11 +532,47 @@ class AuthProvider extends ChangeNotifier {
     await _client.delete('/api/garages/$gid/invites/$inviteId');
   }
 
-  Future<String> nextDocNumber(String kind) async {
+  /// Creates a new login identity with password (email must not already exist).
+  Future<Map<String, dynamic>> createMember({
+    required String name,
+    required String email,
+    required String password,
+    List<String>? permissions,
+  }) async {
     final gid = _garageId;
     if (gid == null || gid.isEmpty) throw StateError('No active garage');
-    final json = await _client.get('/api/garages/$gid/doc-numbers/next?kind=$kind');
-    return (json as Map<String, dynamic>)['number'] as String;
+    final json = await _client.post('/api/garages/$gid/members', {
+      'name': name.trim(),
+      'email': email.trim(),
+      'password': password,
+      'permissions': ?permissions,
+    });
+    return (json as Map<String, dynamic>);
+  }
+
+  /// Updates a staff member's permissions, active flag, and/or password.
+  Future<Map<String, dynamic>> updateMember({
+    required String userId,
+    List<String>? permissions,
+    bool? isActive,
+    String? password,
+  }) async {
+    final gid = _garageId;
+    if (gid == null || gid.isEmpty) throw StateError('No active garage');
+    final body = <String, dynamic>{
+      'permissions': ?permissions,
+      'is_active': ?isActive,
+      'password': ?password,
+    };
+    final json = await _client.patch('/api/garages/$gid/members/$userId', body);
+    return (json as Map<String, dynamic>);
+  }
+
+  /// Removes a member from this garage (owner only).
+  Future<void> deleteMember(String userId) async {
+    final gid = _garageId;
+    if (gid == null || gid.isEmpty) throw StateError('No active garage');
+    await _client.delete('/api/garages/$gid/members/$userId');
   }
 
   void clearError() {

@@ -46,6 +46,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.cardGradient,
     required this.brandGradient,
     required this.categoryColors,
+    required this.chipUnselectedBorder,
+    required this.chipUnselectedText,
   });
 
   final Color background, surface, card, cardAlt;
@@ -64,48 +66,54 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final List<Color> bannerGradient, cardGradient, brandGradient;
   final Map<ExpenseCategory, Color> categoryColors;
 
+  /// Unselected service-chip colors (Transit Red "Book a Service" card).
+  final Color chipUnselectedBorder, chipUnselectedText;
+
+  // Premium mock: soft canvas, white cards, Transit Red #E31E24.
   static const light = AppPalette(
-    background: Color(0xFFF5F4F4),
+    background: Color(0xFFF6F6F7),
     surface: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
-    cardAlt: Color(0xFFF8F8F8),
-    textPrimary: Color(0xFF171717),
-    textSecondary: Color(0xFF656565),
-    textMuted: Color(0xFF989898),
+    cardAlt: Color(0xFFF0F0F1),
+    textPrimary: Color(0xFF1A1A1A),
+    textSecondary: Color(0xFF6B6B6B),
+    textMuted: Color(0xFF9A9A9A),
     border: Color(0xFFE8E8E8),
     divider: Color(0xFFEEEEEE),
-    primary: Color(0xFFF01018),
-    primaryLight: Color(0xFFFFF0F1),
-    primaryDark: Color(0xFFD90E16),
-    accent: Color(0xFF171717),
+    primary: Color(0xFFE31E24),
+    primaryLight: Color(0xFFFDECEC),
+    primaryDark: Color(0xFFC41820),
+    accent: Color(0xFF1A1A1A),
     onPrimary: Color(0xFFFFFFFF),
     paid: Color(0xFF25A75B),
     partial: Color(0xFFF59E0B),
     pending: Color(0xFFF59E0B),
     inProgress: Color(0xFF2563EB),
-    received: Color(0xFF656565),
+    received: Color(0xFF6B6B6B),
     ready: Color(0xFF25A75B),
     delivered: Color(0xFF25A75B),
-    cancelled: Color(0xFF989898),
+    cancelled: Color(0xFF9A9A9A),
     present: Color(0xFF25A75B),
     halfDay: Color(0xFFF59E0B),
     absent: Color(0xFFDC2626),
-    leave: Color(0xFF989898),
-    badgeRedBg: Color(0xFFF1F1F1),
-    badgeRedIcon: Color(0xFF3F3F3F),
-    badgeOrangeBg: Color(0xFFF1F1F1),
-    badgeOrangeIcon: Color(0xFF3F3F3F),
-    badgePurpleBg: Color(0xFFF1F1F1),
-    badgePurpleIcon: Color(0xFF3F3F3F),
-    badgeGreenBg: Color(0xFFF1F1F1),
-    badgeGreenIcon: Color(0xFF3F3F3F),
-    badgeBlueBg: Color(0xFFF1F1F1),
-    badgeBlueIcon: Color(0xFF3F3F3F),
+    leave: Color(0xFF9A9A9A),
+    badgeRedBg: Color(0xFFFDECEC),
+    badgeRedIcon: Color(0xFFE31E24),
+    badgeOrangeBg: Color(0xFFFFF4E5),
+    badgeOrangeIcon: Color(0xFFB45309),
+    badgePurpleBg: Color(0xFFF3F3F3),
+    badgePurpleIcon: Color(0xFF6B6B6B),
+    badgeGreenBg: Color(0xFFE7F6EE),
+    badgeGreenIcon: Color(0xFF1E7E46),
+    badgeBlueBg: Color(0xFFE8F1FD),
+    badgeBlueIcon: Color(0xFF1D4ED8),
     paperBg: Color(0xFFFFFFFF),
-    paperHeaderBg: Color(0xFFF8F8F8),
+    paperHeaderBg: Color(0xFFF3F3F3),
     bannerGradient: [Color(0xFF1A1A1A), Color(0xFF111111)],
-    cardGradient: [Color(0xFFFFFFFF), Color(0xFFF8F8F8)],
-    brandGradient: [Color(0xFFF01018), Color(0xFFF01018)],
+    cardGradient: [Color(0xFFFFFFFF), Color(0xFFF3F3F3)],
+    brandGradient: [Color(0xFFE31E24), Color(0xFFC41820)],
+    chipUnselectedBorder: Color(0xFFE0E0E0),
+    chipUnselectedText: Color(0xFF1A1A1A),
     // Expense categories are told apart by icon and label; colour adds noise.
     categoryColors: {
       ExpenseCategory.rent: Color(0xFF656565),
@@ -120,11 +128,69 @@ class AppPalette extends ThemeExtension<AppPalette> {
     },
   );
 
+  static const dark = AppPalette(
+    background: Color(0xFF0F1117),
+    surface: Color(0xFF161922),
+    card: Color(0xFF161922),
+    cardAlt: Color(0xFF1A1E28),
+    textPrimary: Color(0xFFF1F2F6),
+    textSecondary: Color(0xFF9CA3AF),
+    textMuted: Color(0xFF5F687A),
+    border: Color(0xFF2A2F3A),
+    divider: Color(0xFF262B36),
+    primary: Color(0xFFE31E24),
+    primaryLight: Color(0x20E31E24),
+    primaryDark: Color(0xFFC41820),
+    accent: Color(0xFFE5E7EB),
+    onPrimary: Color(0xFFFFFFFF),
+    paid: Color(0xFF4ADE80),
+    partial: Color(0xFFFBBF24),
+    pending: Color(0xFFFBBF24),
+    inProgress: Color(0xFF60A5FA),
+    received: Color(0xFF9CA3AF),
+    ready: Color(0xFF4ADE80),
+    delivered: Color(0xFF4ADE80),
+    cancelled: Color(0xFF71717A),
+    present: Color(0xFF4ADE80),
+    halfDay: Color(0xFFFBBF24),
+    absent: Color(0xFFF87171),
+    leave: Color(0xFF9CA3AF),
+    badgeRedBg: Color(0x1AFFFFFF),
+    badgeRedIcon: Color(0xFFF87171),
+    badgeOrangeBg: Color(0x1AFFFFFF),
+    badgeOrangeIcon: Color(0xFFFBBF24),
+    badgePurpleBg: Color(0x1AFFFFFF),
+    badgePurpleIcon: Color(0xFFA78BFA),
+    badgeGreenBg: Color(0x0A25A75B),
+    badgeGreenIcon: Color(0xFF34D399),
+    badgeBlueBg: Color(0x0A60A5FA),
+    badgeBlueIcon: Color(0xFF60A5FA),
+    paperBg: Color(0xFF161922),
+    paperHeaderBg: Color(0xFF1A1E28),
+    bannerGradient: [Color(0xFF111111), Color(0xFF0A0A0A)],
+    cardGradient: [Color(0xFF161922), Color(0xFF14161E)],
+    brandGradient: [Color(0xFFE31E24), Color(0xFFC41820)],
+    chipUnselectedBorder: Color(0xFF3B3B3B),
+    chipUnselectedText: Color(0xFFC7C7C7),
+    categoryColors: {
+      ExpenseCategory.rent: Color(0xFF9CA3AF),
+      ExpenseCategory.electricityUtilities: Color(0xFF9CA3AF),
+      ExpenseCategory.internetPhone: Color(0xFF9CA3AF),
+      ExpenseCategory.toolsEquipment: Color(0xFF9CA3AF),
+      ExpenseCategory.consumables: Color(0xFF9CA3AF),
+      ExpenseCategory.partsStock: Color(0xFF9CA3AF),
+      ExpenseCategory.staffFood: Color(0xFF9CA3AF),
+      ExpenseCategory.fuelGenerator: Color(0xFF9CA3AF),
+      ExpenseCategory.miscellaneous: Color(0xFF9CA3AF),
+    },
+  );
+
   @override
   AppPalette copyWith() => this;
 
   @override
-  AppPalette lerp(AppPalette? other, double t) => t < 0.5 ? this : (other ?? this);
+  AppPalette lerp(AppPalette? other, double t) =>
+      t < 0.5 ? this : (other ?? this);
 }
 
 extension AppPaletteContext on BuildContext {

@@ -94,8 +94,9 @@ Collected, linked to the user, encrypted in transit, can be deleted on request, 
 | User IDs | App functionality, account management |
 | Device or other IDs (push token, via Firebase Cloud Messaging) | App functionality (subscription notifications) |
 | Purchase history | App functionality |
+| Usage analytics: sessions, screen views, events, crashes (first-party) | App functionality (app developer only) |
 
-No data is shared with third parties for advertising. Payment details are entered on the payment provider's page and are not collected by the app.
+No data is shared with third parties for advertising. Usage analytics are collected by the app developer only. Payment details are entered on the payment provider's page and are not collected by the app.
 
 ## Payments on Android
 

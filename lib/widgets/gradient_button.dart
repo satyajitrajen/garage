@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import '../theme/app_dimens.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text.dart';
@@ -32,7 +32,7 @@ class GradientButton extends StatelessWidget {
     final isEnabled = onPressed != null;
     final contentColor = textColor ?? palette.onPrimary;
 
-    final effectiveTextStyle = GoogleFonts.poppins(
+    final effectiveTextStyle = AppFonts.body(
       fontSize: AppText.body,
       fontWeight: FontWeight.w600,
       color: isEnabled ? contentColor : contentColor.withValues(alpha: 0.5),
@@ -53,15 +53,21 @@ class GradientButton extends StatelessWidget {
             onTap: onPressed,
             borderRadius: BorderRadius.circular(borderRadius),
             child: Padding(
-              padding: padding ?? const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              padding:
+                  padding ??
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               child: Row(
-                mainAxisSize: width == null ? MainAxisSize.min : MainAxisSize.max,
+                mainAxisSize: width == null
+                    ? MainAxisSize.min
+                    : MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon != null) ...[
                     IconTheme(
                       data: IconThemeData(
-                        color: isEnabled ? contentColor : contentColor.withValues(alpha: 0.5),
+                        color: isEnabled
+                            ? contentColor
+                            : contentColor.withValues(alpha: 0.5),
                         size: 18,
                       ),
                       child: icon!,
@@ -126,7 +132,7 @@ class GradientFloatingActionButton extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 DefaultTextStyle(
-                  style: GoogleFonts.poppins(
+                  style: AppFonts.body(
                     fontSize: AppText.body,
                     fontWeight: FontWeight.w600,
                     color: palette.onPrimary,

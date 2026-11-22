@@ -19,8 +19,8 @@ func validateExpense(e *models.Expense) (string, int) {
 	if e.Title == "" {
 		return "title is required", 400
 	}
-	if e.Amount < 0 {
-		return "amount cannot be negative", 400
+	if e.Amount <= 0 {
+		return "amount must be greater than zero", 400
 	}
 	if !models.ValidValue(e.Category, models.ExpenseCategories...) {
 		return "invalid category \"" + e.Category + "\"", 400

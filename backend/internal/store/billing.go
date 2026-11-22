@@ -107,15 +107,27 @@ func (s *Store) UpdateSubscriptionStatus(ctx context.Context, garageID, status, 
 	return tx.Commit(ctx)
 }
 
-func (s *Store) RecordSubscriptionEvent(ctx context.Context, garageID, provider, eventID, typ, payload string) error {
+// RecordSubscriptionEvent inserts the provider event. The bool is false when
+// event_id was already stored, so a replay does not apply a second time.
+func (s *Store) RecordSubscriptionEvent(ctx context.Context, garageID, provider, eventID, typ, payload string) (bool, error) {
 	var gid any
 	if garageID != "" {
 		gid = garageID
 	}
-	_, err := s.Pool.Exec(ctx,
+	tag, err := s.Pool.Exec(ctx,
 		`INSERT INTO subscription_events (garage_id, provider, event_id, type, payload)
 		 VALUES ($1,$2,$3,$4,$5::jsonb) ON CONFLICT (event_id) DO NOTHING`,
 		gid, provider, eventID, typ, payload)
+	if err != nil {
+		return false, mapPGError(err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+// DeleteSubscriptionEvent drops an event that was recorded before a failed
+// status write, so the provider retry can insert and apply it again.
+func (s *Store) DeleteSubscriptionEvent(ctx context.Context, eventID string) error {
+	_, err := s.Pool.Exec(ctx, `DELETE FROM subscription_events WHERE event_id = $1`, eventID)
 	return mapPGError(err)
 }
 
@@ -178,11 +190,26 @@ func (s *Store) SubscriptionStatusChangedAt(ctx context.Context, garageID string
 // SetProviderSubscription records the Razorpay subscription created at
 // checkout so later payment.* webhooks can resolve the garage. Status is
 // left alone: activation only ever arrives via a signed webhook.
+// SetProviderSubscription links a Razorpay subscription. A different live
+// provider id is left in place so checkout cannot detach App Store billing.
 func (s *Store) SetProviderSubscription(ctx context.Context, garageID, providerSubID, planCode string) error {
-	_, err := s.Pool.Exec(ctx,
-		`UPDATE subscriptions SET provider='razorpay', provider_subscription_id=$2, plan_code=$3 WHERE garage_id=$1`,
+	tag, err := s.Pool.Exec(ctx,
+		`UPDATE subscriptions SET provider='razorpay', provider_subscription_id=$2, plan_code=$3
+		 WHERE garage_id=$1
+		   AND (COALESCE(provider_subscription_id, '') = ''
+		        OR provider_subscription_id = $2
+		        OR status = 'cancelled')`,
 		garageID, providerSubID, planCode)
-	return mapPGError(err)
+	if err != nil {
+		return mapPGError(err)
+	}
+	if tag.RowsAffected() > 0 {
+		return nil
+	}
+	if _, err := s.SubscriptionByGarage(ctx, garageID); err != nil {
+		return err
+	}
+	return ErrConflict
 }
 
 // SetAppleSubscription records an App Store subscription for the garage

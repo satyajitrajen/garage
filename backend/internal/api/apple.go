@@ -138,18 +138,36 @@ func (s *Server) appleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if note.NotificationUUID != "" {
-		if seen, _ := s.Store.SubscriptionEventSeen(r.Context(), note.NotificationUUID); !seen {
-			_ = s.Store.RecordSubscriptionEvent(r.Context(), garageID, "apple", note.NotificationUUID, note.NotificationType, string(raw))
+		inserted, err := s.Store.RecordSubscriptionEvent(r.Context(), garageID, "apple", note.NotificationUUID, note.NotificationType, string(raw))
+		if err != nil {
+			httputil.Error(w, 500, "internal", "could not record event")
+			return
 		}
+		if !inserted {
+			httputil.JSON(w, 200, map[string]string{"status": "ok"})
+			return
+		}
+	}
+	if sub, err := s.Store.SubscriptionByGarage(r.Context(), garageID); err == nil && sub.Status == "suspended" {
+		httputil.JSON(w, 200, map[string]string{"status": "ok"})
+		return
 	}
 	st, err := s.appleSubscriptionState(r.Context(), tx.OriginalTransactionID)
 	if err != nil {
 		slog.Error("apple status lookup failed", "garage", garageID, "err", err)
+		if note.NotificationUUID != "" {
+			_ = s.Store.DeleteSubscriptionEvent(r.Context(), note.NotificationUUID)
+		}
 		httputil.Error(w, 502, "internal", "could not reach the App Store")
 		return
 	}
 	if _, err := s.applyAppleState(r.Context(), garageID, st); err != nil {
 		slog.Error("apple status apply failed", "garage", garageID, "err", err)
+		if note.NotificationUUID != "" {
+			_ = s.Store.DeleteSubscriptionEvent(r.Context(), note.NotificationUUID)
+		}
+		httputil.Error(w, 500, "internal", "could not update subscription")
+		return
 	}
 	httputil.JSON(w, 200, map[string]string{"status": "ok"})
 }

@@ -31,8 +31,7 @@ class ContactActions {
   static String greeting({
     required String customerName,
     required String garageName,
-  }) =>
-      'Hello $customerName, this is $garageName.';
+  }) => 'Hello $customerName, this is $garageName.';
 
   /// Opens a WhatsApp chat with [phone] via the wa.me web link, optionally
   /// pre-filling the first [message].
@@ -95,7 +94,8 @@ class ContactActions {
     final uri = Uri(
       scheme: 'mailto',
       path: 'support@nexorytechnologies.com',
-      query: 'subject=${Uri.encodeComponent('Account deletion request: $email')}'
+      query:
+          'subject=${Uri.encodeComponent('Account deletion request: $email')}'
           '&body=${Uri.encodeComponent(body)}',
     );
     return _launch(context, uri);
@@ -107,8 +107,10 @@ class ContactActions {
   static Future<bool> _launch(BuildContext context, Uri uri) async {
     // catchError folds launch failures (no handler app, platform errors)
     // into a plain `false` so both failure modes share one snack bar branch.
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication)
-        .catchError((_) => false);
+    final ok = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    ).catchError((_) => false);
     if (!context.mounted) return false;
     if (!ok) _showLaunchError(context);
     return ok;

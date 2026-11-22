@@ -102,6 +102,17 @@ func (s *Server) createInvoice(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, status, "invalid_request", msg)
 		return
 	}
+	if inv.DiscountAmount > itemsGross(inv.Items)+0.001 {
+		httputil.Error(w, 400, "invalid_request", "discountAmount cannot exceed the item total")
+		return
+	}
+	if err := s.Store.AssertPlanLimit(r.Context(), garageID, "invoices_per_month"); errors.Is(err, store.ErrLocked) {
+		httputil.Error(w, 422, "unprocessable", "plan limit reached")
+		return
+	} else if err != nil {
+		httputil.Error(w, 500, "internal", "could not check plan limit")
+		return
+	}
 	if rc := s.checkInvoiceRefs(r.Context(), garageID, inv); rc.status != 0 {
 		httputil.Error(w, rc.status, rc.code, rc.message)
 		return
@@ -173,19 +184,17 @@ func (s *Server) updateInvoice(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// cancelled_at is never writable via PUT (the store ignores it), but a
-	// PUT that still carries cancelledAt — a legacy provider cancel attempt —
-	// must pass the same guard as the cancel endpoint instead of silently
-	// succeeding on already-cancelled or paid invoices.
-	if inv.CancelledAt != nil {
-		if rc := s.cancelGuard(r.Context(), garageID, inv.ID); rc.status != 0 {
-			httputil.Error(w, rc.status, rc.code, rc.message)
-			return
-		}
+	if inv.DiscountAmount > itemsGross(inv.Items)+0.001 {
+		httputil.Error(w, 400, "invalid_request", "discountAmount cannot exceed the item total")
+		return
 	}
 	updated, err := s.Store.UpdateInvoice(r.Context(), garageID, inv)
 	if errors.Is(err, store.ErrNotFound) {
 		httputil.Error(w, 404, "not_found", "invoice not found")
+		return
+	}
+	if errors.Is(err, store.ErrLocked) {
+		httputil.Error(w, 422, "unprocessable", "paid or cancelled invoices cannot be edited")
 		return
 	}
 	if err != nil {
@@ -217,6 +226,10 @@ func (s *Server) cancelInvoice(w http.ResponseWriter, r *http.Request) {
 	cancelled, err := s.Store.MarkInvoiceCancelled(r.Context(), garageID, invoiceID)
 	if errors.Is(err, store.ErrNotFound) {
 		httputil.Error(w, 404, "not_found", "invoice not found")
+		return
+	}
+	if errors.Is(err, store.ErrLocked) {
+		httputil.Error(w, 422, "unprocessable", "invoice has payments and cannot be cancelled")
 		return
 	}
 	if err != nil {

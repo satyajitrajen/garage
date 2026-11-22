@@ -32,9 +32,17 @@ func TestRefreshTokenLifecycle(t *testing.T) {
 	if _, err := s.RotateRefreshToken(ctx, h1, "unused", exp2); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("rotated-out token must be gone, got %v", err)
 	}
-
 	_, h3, exp3, _ := auth.NewRefreshToken(now)
-	if _, err := s.RotateRefreshToken(ctx, h2, h3, exp3); err != nil {
+	if _, err := s.RotateRefreshToken(ctx, h2, h3, exp3); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("reuse of h1 must revoke successor h2, got %v", err)
+	}
+
+	_, hFresh, expFresh, _ := auth.NewRefreshToken(now)
+	if err := s.InsertRefreshToken(ctx, u.ID, hFresh, expFresh); err != nil {
+		t.Fatal(err)
+	}
+	_, h3, exp3, _ = auth.NewRefreshToken(now)
+	if _, err := s.RotateRefreshToken(ctx, hFresh, h3, exp3); err != nil {
 		t.Fatalf("rotate current: %v", err)
 	}
 

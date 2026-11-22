@@ -160,12 +160,11 @@ func NewRouterWithOrigins(s *Server, allowedOrigins []string) http.Handler {
 
 			r.Route("/staff", func(r chi.Router) {
 				r.Use(auth.RequireGarage(s.Store))
-				r.Use(auth.RequirePermission("staff.manage"))
 				r.Use(auth.SubscriptionGate(s.Store))
-				r.Get("/", s.listStaff)
-				r.Post("/", s.createStaff)
-				r.Put("/{staffId}", s.updateStaff)
-				r.Delete("/{staffId}", s.deleteStaff)
+				r.With(auth.RequireAnyPermission("staff.manage", "attendance.manage")).Get("/", s.listStaff)
+				r.With(auth.RequirePermission("staff.manage")).Post("/", s.createStaff)
+				r.With(auth.RequirePermission("staff.manage")).Put("/{staffId}", s.updateStaff)
+				r.With(auth.RequirePermission("staff.manage")).Delete("/{staffId}", s.deleteStaff)
 			})
 
 			r.Route("/attendance", func(r chi.Router) {

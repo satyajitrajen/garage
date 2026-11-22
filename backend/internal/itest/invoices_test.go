@@ -125,9 +125,7 @@ func TestInvoiceCancelRules(t *testing.T) {
 	}
 }
 
-// TestInvoicePUTCannotUncancel pins the F2 fix: a PUT that omits
-// cancelledAt must leave a cancelled invoice cancelled — only
-// POST /invoices/{id}/cancel touches cancellation state.
+// TestInvoicePUTCannotUncancel pins that a cancelled invoice rejects edits.
 func TestInvoicePUTCannotUncancel(t *testing.T) {
 	truncate(t)
 	owner := registerOwner(t, "i4")
@@ -141,20 +139,12 @@ func TestInvoicePUTCannotUncancel(t *testing.T) {
 		t.Fatalf("cancel: status %d body %s", status, data)
 	}
 
-	// PUT without cancelledAt: normal edits apply, cancellation survives.
+	// A cancelled invoice is locked. The PUT must not change money or items.
 	body := invoiceBody("INV-4001", customer.ID, vehicle.ID)
 	body["discountAmount"] = 250.0
 	status, data = doJSON(t, "PUT", "/api/invoices/"+inv.ID, owner.AccessToken, garageID, body)
-	if status != 200 {
+	if status != 422 {
 		t.Fatalf("put cancelled invoice: status %d body %s", status, data)
-	}
-	var updated models.Invoice
-	mustUnmarshal(t, data, &updated)
-	if updated.CancelledAt == nil {
-		t.Fatalf("PUT must not un-cancel the invoice: %+v", updated)
-	}
-	if updated.DiscountAmount != 250 {
-		t.Fatalf("PUT should still apply regular edits: %+v", updated)
 	}
 	// The persisted row keeps cancelled_at too (no GET-by-id route).
 	var cancelledAt *time.Time

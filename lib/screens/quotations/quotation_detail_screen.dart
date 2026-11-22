@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:uuid/uuid.dart';
 import '../../models/quotation.dart';
 import '../../models/maintenance_item.dart';
-import '../../models/invoice.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
@@ -57,6 +55,17 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
         ),
         (route) => route.isFirst,
       );
+    } on ConversionPartialException catch (e) {
+      if (!context.mounted) return;
+      showAppSnackBar(context, e.message, type: SnackBarType.error);
+      if (e.jobCardId == null) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => JobCardDetailScreen(jobCardId: e.jobCardId!),
+        ),
+        (route) => route.isFirst,
+      );
     } catch (e) {
       if (!context.mounted) return;
       showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
@@ -70,37 +79,23 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
     final provider = Provider.of<GarageProvider>(context, listen: false);
     setState(() => _isConverting = true);
     try {
-      final invoice = await provider.addInvoice(
-        Invoice(
-          id: const Uuid().v4(),
-          invoiceNumber: provider.generateInvoiceNumber(),
-          customerId: quote.customerId,
-          vehicleId: quote.vehicleId,
-          kmReading: quote.kmReading,
-          // Copy the items: the invoice must not alias the quotation's list
-          // (same rule convertQuotationToJobCard follows with List.from).
-          items: List.of(quote.items),
-          discountAmount: quote.overallDiscount,
-          taxPercent: quote.taxPercent,
-          // Bill exactly what the customer approved: legacy estimates keep
-          // their single document rate.
-          perItemTax: quote.perItemTax,
-          invoiceDate: DateTime.now(),
-          // Real due date so the invoice can age and become overdue, matching
-          // the direct invoice form's config-driven term.
-          dueDate: DateTime.now().add(
-            Duration(days: provider.config.invoiceDueDays),
-          ),
-        ),
-      );
-
-      await provider.updateQuotationStatus(quote.id, QuotationStatus.converted);
-
+      final invoice = await provider.convertQuotationToInvoice(quote);
       if (!context.mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
           builder: (_) => InvoicePreviewScreen(invoiceId: invoice.id),
+        ),
+        (route) => route.isFirst,
+      );
+    } on ConversionPartialException catch (e) {
+      if (!context.mounted) return;
+      showAppSnackBar(context, e.message, type: SnackBarType.error);
+      if (e.invoiceId == null) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => InvoicePreviewScreen(invoiceId: e.invoiceId!),
         ),
         (route) => route.isFirst,
       );
@@ -221,7 +216,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
       appBar: AppBar(
         title: Text(
           quote.quotationNumber,
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
@@ -232,7 +227,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                 '${profile.name} — Estimate ${quote.quotationNumber}',
                 'Customer: ${customer?.name ?? '-'}',
                 if (vehicle != null) 'Vehicle: ${vehicle.registrationNumber}',
-                'Estimated Total: ${CurrencyFormatter.format(quote.grandTotal)}',
+                'Estimated Total: ${CurrencyFormatter.formatBill(quote.grandTotal)}',
                 'Valid until ${AppDateFormatter.formatDate(quote.validUntil)} (${quote.validityDays} days)',
               ];
               await ContactActions.shareText(
@@ -296,7 +291,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                               profile.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.title,
                                 fontWeight: FontWeight.w700,
                                 color: palette.primary,
@@ -308,7 +303,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                                 profile.tagline.trim(),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.label,
                                   fontWeight: FontWeight.w500,
                                   color: palette.textSecondary,
@@ -318,7 +313,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                             const SizedBox(height: 2),
                             Text(
                               'ESTIMATE',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.2,
@@ -345,7 +340,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                                 line,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.label,
                                   color: palette.textMuted,
                                 ),
@@ -355,7 +350,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                                 'Email: ${profile.email.trim()}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.label,
                                   color: palette.textMuted,
                                 ),
@@ -368,14 +363,14 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                         children: [
                           Text(
                             quote.quotationNumber,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.subtitle,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
                             AppDateFormatter.formatDate(quote.createdAt),
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               color: palette.textMuted,
                             ),
@@ -399,7 +394,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                           children: [
                             Text(
                               'ESTIMATE FOR:',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 fontWeight: FontWeight.w600,
                                 color: palette.textMuted,
@@ -408,14 +403,14 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                             const SizedBox(height: 2),
                             Text(
                               customer?.name ?? '',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.subtitle,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
                               customer?.phone ?? '',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.caption,
                                 color: palette.textSecondary,
                               ),
@@ -430,7 +425,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                           children: [
                             Text(
                               'VEHICLE:',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 fontWeight: FontWeight.w600,
                                 color: palette.textMuted,
@@ -439,7 +434,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                             const SizedBox(height: 2),
                             Text(
                               vehicle?.registrationNumber ?? '',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.subtitle,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -447,7 +442,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                             Text(
                               '${vehicle?.displayName ?? ""} • ${quote.kmReading} KM',
                               textAlign: TextAlign.end,
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.caption,
                                 color: palette.textSecondary,
                               ),
@@ -475,7 +470,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                           flex: 3,
                           child: Text(
                             'DESCRIPTION',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w700,
                               color: palette.textSecondary,
@@ -487,7 +482,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                           child: Text(
                             'QTY',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w700,
                               color: palette.textSecondary,
@@ -499,7 +494,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                           child: Text(
                             'RATE',
                             textAlign: TextAlign.right,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w700,
                               color: palette.textSecondary,
@@ -511,7 +506,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                           child: Text(
                             'AMOUNT',
                             textAlign: TextAlign.right,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w700,
                               color: palette.textSecondary,
@@ -539,7 +534,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                               children: [
                                 Text(
                                   item.name,
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.body,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -551,7 +546,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                                         : 'Part (${item.category.displayName})',
                                     ?item.discountLabel,
                                   ].join(' • '),
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.label,
                                     color: palette.textMuted,
                                   ),
@@ -564,27 +559,23 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                             child: Text(
                               formatQuantity(item.quantity),
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.poppins(
-                                fontSize: AppText.caption,
-                              ),
+                              style: AppFonts.body(fontSize: AppText.caption),
                             ),
                           ),
                           Expanded(
                             flex: 2,
                             child: Text(
-                              CurrencyFormatter.format(item.unitPrice),
+                              CurrencyFormatter.formatBill(item.unitPrice),
                               textAlign: TextAlign.right,
-                              style: GoogleFonts.poppins(
-                                fontSize: AppText.caption,
-                              ),
+                              style: AppFonts.body(fontSize: AppText.caption),
                             ),
                           ),
                           Expanded(
                             flex: 2,
                             child: Text(
-                              CurrencyFormatter.format(item.taxableAmount),
+                              CurrencyFormatter.formatBill(item.taxableAmount),
                               textAlign: TextAlign.right,
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.body,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -599,25 +590,25 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                   // Summary
                   _buildSummaryLine(
                     'Parts Subtotal',
-                    CurrencyFormatter.format(quote.partsSubtotal),
+                    CurrencyFormatter.formatBill(quote.partsSubtotal),
                     palette,
                   ),
                   _buildSummaryLine(
                     'Labour Subtotal',
-                    CurrencyFormatter.format(quote.labourSubtotal),
+                    CurrencyFormatter.formatBill(quote.labourSubtotal),
                     palette,
                   ),
                   if (quote.overallDiscount > 0)
                     _buildSummaryLine(
                       'Discount',
-                      '- ${CurrencyFormatter.format(quote.overallDiscount)}',
+                      '- ${CurrencyFormatter.formatBill(quote.overallDiscount)}',
                       palette,
                       color: palette.paid,
                     ),
                   for (final line in gstLines(quote.taxBreakdown))
                     _buildSummaryLine(
                       'Estimated ${line.key}',
-                      CurrencyFormatter.format(line.value),
+                      CurrencyFormatter.formatBill(line.value),
                       palette,
                     ),
                   const Divider(height: 20),
@@ -627,7 +618,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                       Expanded(
                         child: Text(
                           'Net Estimated Total:',
-                          style: GoogleFonts.poppins(
+                          style: AppFonts.body(
                             fontSize: AppText.title,
                             fontWeight: FontWeight.w700,
                           ),
@@ -637,8 +628,8 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          CurrencyFormatter.format(quote.grandTotal),
-                          style: GoogleFonts.poppins(
+                          CurrencyFormatter.formatBill(quote.grandTotal),
+                          style: AppFonts.body(
                             fontSize: AppText.headline,
                             fontWeight: FontWeight.w700,
                             color: palette.primary,
@@ -670,7 +661,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                         Expanded(
                           child: Text(
                             'Valid until ${AppDateFormatter.formatDate(quote.validUntil)} (${quote.validityDays} days)',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.caption,
                               fontWeight: FontWeight.w500,
                               color: palette.accent,
@@ -780,7 +771,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                     const SizedBox(width: 8),
                     Text(
                       'This estimate is ${quote.status.displayName.toLowerCase()} — no further actions',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.caption,
                         fontWeight: FontWeight.w600,
                         color: palette.textMuted,
@@ -810,7 +801,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
           Expanded(
             child: Text(
               label,
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.caption,
                 color: palette.textSecondary,
               ),
@@ -819,7 +810,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
           const SizedBox(width: 8),
           Text(
             val,
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.body,
               fontWeight: FontWeight.w600,
               color: color ?? palette.textPrimary,

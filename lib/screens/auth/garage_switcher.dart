@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
@@ -33,7 +33,7 @@ class GarageSwitcherSheet extends StatelessWidget {
           children: [
             Text(
               'Switch garage',
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.title,
                 fontWeight: FontWeight.w700,
               ),
@@ -41,7 +41,7 @@ class GarageSwitcherSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Signed in as ${auth.user?.name ?? ''} (${auth.user?.email ?? ''})',
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.caption,
                 color: Theme.of(context).hintColor,
               ),
@@ -64,7 +64,7 @@ class GarageSwitcherSheet extends StatelessWidget {
                     ),
                     title: Text(
                       m.garageName,
-                      style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                      style: AppFonts.body(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
                       '${m.role}${m.isActive ? '' : ' • deactivated'}',

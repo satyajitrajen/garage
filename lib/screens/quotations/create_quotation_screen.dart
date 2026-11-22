@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/customer.dart';
@@ -67,7 +67,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
   void initState() {
     super.initState();
     final config = context.read<GarageProvider>().config;
-    _taxPercent = config.defaultTaxPercent;
+    _taxPercent = context.read<GarageProvider>().defaultBillTaxPercent;
     _validityDays = config.quotationValidityOptions.first;
     _kmController.text = groupDigits(widget.vehicle.currentKm);
 
@@ -139,7 +139,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
     if (discount < 0 || discount > gross) {
       showAppSnackBar(
         context,
-        'Discount must be between 0 and ${CurrencyFormatter.format(gross)}',
+        'Discount must be between 0 and ${CurrencyFormatter.formatBill(gross)}',
         type: SnackBarType.error,
       );
       return;
@@ -196,7 +196,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
         final quote = Quotation(
           id: const Uuid().v4(),
           // Quotation numbers are generated only for new estimates.
-          quotationNumber: provider.generateQuotationNumber(),
+          quotationNumber: '',
           customerId: widget.customer.id,
           vehicleId: widget.vehicle.id,
           kmReading: km,
@@ -274,7 +274,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
       appBar: AppBar(
         title: Text(
           _isEditing ? 'Edit Estimate' : 'New Estimate',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
       body: Form(
@@ -303,7 +303,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                         ),
                       ),
                       child: Icon(
-                        Icons.request_quote_rounded,
+                        Icons.description_rounded,
                         color: palette.primary,
                         size: 26,
                       ),
@@ -315,7 +315,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                         children: [
                           Text(
                             widget.customer.name,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.title,
                               fontWeight: FontWeight.w700,
                             ),
@@ -323,7 +323,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                           const SizedBox(height: 2),
                           Text(
                             '${widget.vehicle.displayName} (${widget.vehicle.registrationNumber})',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.body,
                               color: palette.textSecondary,
                             ),
@@ -343,7 +343,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   Expanded(
                     child: Text(
                       'Estimate Line Items (${_items.length})',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                       ),
@@ -373,14 +373,14 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                     child: ListTile(
                       title: Text(
                         item.name,
-                        style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                        style: AppFonts.body(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
-                        '${formatQuantity(item.quantity)} ${item.unit} @ ${CurrencyFormatter.format(item.unitPrice)}',
+                        '${formatQuantity(item.quantity)} ${item.unit} @ ${CurrencyFormatter.formatBill(item.unitPrice)}',
                       ),
                       trailing: Text(
-                        CurrencyFormatter.format(item.totalAmount),
-                        style: GoogleFonts.poppins(
+                        CurrencyFormatter.formatBill(item.totalAmount),
+                        style: AppFonts.body(
                           fontWeight: FontWeight.w700,
                           color: palette.primary,
                         ),
@@ -440,9 +440,8 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                             ),
                           );
                         }).toList(),
-                        onChanged: (val) => setState(
-                          () => _taxPercent = val ?? config.defaultTaxPercent,
-                        ),
+                        onChanged: (val) =>
+                            setState(() => _taxPercent = val ?? _taxPercent),
                       ),
                     ),
                   ],
@@ -504,20 +503,20 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   children: [
                     _buildSummaryRow(
                       'Parts',
-                      CurrencyFormatter.format(partsSubtotal),
+                      CurrencyFormatter.formatBill(partsSubtotal),
                       palette,
                     ),
                     const SizedBox(height: 6),
                     _buildSummaryRow(
                       'Labour',
-                      CurrencyFormatter.format(labourSubtotal),
+                      CurrencyFormatter.formatBill(labourSubtotal),
                       palette,
                     ),
                     const SizedBox(height: 6),
                     if (discount > 0) ...[
                       _buildSummaryRow(
                         'Discount:',
-                        '- ${CurrencyFormatter.format(discount)}',
+                        '- ${CurrencyFormatter.formatBill(discount)}',
                         palette,
                         color: palette.paid,
                       ),
@@ -526,7 +525,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                     for (final line in gstLines(draft.taxBreakdown)) ...[
                       _buildSummaryRow(
                         '${line.key}:',
-                        CurrencyFormatter.format(line.value),
+                        CurrencyFormatter.formatBill(line.value),
                         palette,
                       ),
                       const SizedBox(height: 6),
@@ -538,7 +537,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                         Expanded(
                           child: Text(
                             'Estimated Total:',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.title,
                               fontWeight: FontWeight.w700,
                             ),
@@ -548,8 +547,8 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            CurrencyFormatter.format(grandTotal),
-                            style: GoogleFonts.poppins(
+                            CurrencyFormatter.formatBill(grandTotal),
+                            style: AppFonts.body(
                               fontSize: AppText.headline,
                               fontWeight: FontWeight.w700,
                               color: palette.primary,
@@ -595,7 +594,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
         Expanded(
           child: Text(
             label,
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.caption,
               color: palette.textSecondary,
             ),
@@ -604,7 +603,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
         const SizedBox(width: 8),
         Text(
           value,
-          style: GoogleFonts.poppins(
+          style: AppFonts.body(
             fontSize: AppText.body,
             fontWeight: FontWeight.w600,
             color: color ?? palette.textPrimary,

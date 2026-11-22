@@ -66,8 +66,9 @@ class JobCard {
 
   /// The same checklist with nothing ticked, for job cards opened without
   /// an inspection (converted estimates, quick-service counter sales).
-  static Map<String, bool> get uncheckedChecklist =>
-      {for (final item in defaultChecklist.keys) item: false};
+  static Map<String, bool> get uncheckedChecklist => {
+    for (final item in defaultChecklist.keys) item: false,
+  };
 
   final String id;
   final String jobCardNumber; // e.g. JC-1001
@@ -103,11 +104,11 @@ class JobCard {
     List<MaintenanceItem>? items,
     this.estimatedCostNote,
     this.supervisorNotes,
-  })  : inspectionChecklist = inspectionChecklist == null
-            ? Map<String, bool>.of(defaultChecklist)
-            : Map<String, bool>.of(inspectionChecklist),
-        createdAt = createdAt ?? DateTime.now(),
-        items = items ?? [];
+  }) : inspectionChecklist = inspectionChecklist == null
+           ? Map<String, bool>.of(defaultChecklist)
+           : Map<String, bool>.of(inspectionChecklist),
+       createdAt = createdAt ?? DateTime.now(),
+       items = items ?? [];
 
   double get partsTotal => items
       .where((item) => !item.isLabour)
@@ -117,7 +118,21 @@ class JobCard {
       .where((item) => item.isLabour)
       .fold(0.0, (sum, item) => sum + item.totalAmount);
 
-  double get grandTotal => items.fold(0.0, (sum, item) => sum + item.totalAmount);
+  double get grandTotal =>
+      items.fold(0.0, (sum, item) => sum + item.totalAmount);
+
+  /// Pre-tax parts amount, matching each line's "qty × rate" (after discount).
+  double get partsSubtotal => items
+      .where((item) => !item.isLabour)
+      .fold(0.0, (sum, item) => sum + item.taxableAmount);
+
+  /// Pre-tax labour amount.
+  double get labourSubtotal => items
+      .where((item) => item.isLabour)
+      .fold(0.0, (sum, item) => sum + item.taxableAmount);
+
+  /// GST across all lines; grandTotal = partsSubtotal + labourSubtotal + taxTotal.
+  double get taxTotal => items.fold(0.0, (sum, item) => sum + item.taxAmount);
 
   JobCard copyWith({
     String? id,
@@ -150,8 +165,9 @@ class JobCard {
       inspectionChecklist: inspectionChecklist ?? this.inspectionChecklist,
       fuelLevel: fuelLevel ?? this.fuelLevel,
       kmReading: kmReading ?? this.kmReading,
-      assignedStaffId:
-          clearAssignedStaffId ? null : (assignedStaffId ?? this.assignedStaffId),
+      assignedStaffId: clearAssignedStaffId
+          ? null
+          : (assignedStaffId ?? this.assignedStaffId),
       status: status ?? this.status,
       promisedDeliveryDate: promisedDeliveryDate ?? this.promisedDeliveryDate,
       createdAt: createdAt ?? this.createdAt,

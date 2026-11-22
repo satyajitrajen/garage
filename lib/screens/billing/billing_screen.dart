@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -46,8 +46,8 @@ class _BillingScreenState extends State<BillingScreen>
   String? _error;
   bool _awaitingPayment = false;
 
-  // iOS in-app purchase state.
-  final _iap = AppleIapService.instance;
+  // iOS in-app purchase state — only touched when StoreKit is required.
+  AppleIapService? _iap;
   List<ProductDetails> _products = const [];
   String? _productsError;
   bool _purchasing = false;
@@ -61,9 +61,11 @@ class _BillingScreenState extends State<BillingScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (AppleIapService.isSupported) {
-      _iap.onVerify = context.read<AuthProvider>().verifyApplePurchase;
-      _iap.events.addListener(_onIapEvent);
-      _iap.start();
+      final iap = AppleIapService.instance;
+      _iap = iap;
+      iap.onVerify = context.read<AuthProvider>().verifyApplePurchase;
+      iap.events.addListener(_onIapEvent);
+      iap.start();
     }
     _load();
   }
@@ -71,13 +73,15 @@ class _BillingScreenState extends State<BillingScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _iap.events.removeListener(_onIapEvent);
+    _iap?.events.removeListener(_onIapEvent);
     super.dispose();
   }
 
   bool get _isApple => (_billing?['provider'] as String?) == 'apple';
 
   Future<void> _loadProducts() async {
+    final iap = _iap;
+    if (iap == null) return;
     final b = _billing ?? {};
     final ids = {
       (b['apple_product_monthly'] as String?) ??
@@ -85,7 +89,7 @@ class _BillingScreenState extends State<BillingScreen>
       (b['apple_product_yearly'] as String?) ?? 'com.nexory.garage.pro.yearly',
     };
     try {
-      final products = await _iap.loadProducts(ids);
+      final products = await iap.loadProducts(ids);
       products.sort((a, b) => a.rawPrice.compareTo(b.rawPrice));
       if (!mounted) return;
       setState(() {
@@ -103,11 +107,12 @@ class _BillingScreenState extends State<BillingScreen>
   }
 
   Future<void> _buyApple(ProductDetails product) async {
+    final iap = _iap;
     final gid = context.read<AuthProvider>().garageId;
-    if (gid == null) return;
+    if (iap == null || gid == null) return;
     setState(() => _purchasing = true);
     try {
-      await _iap.buy(product, garageId: gid);
+      await iap.buy(product, garageId: gid);
     } catch (_) {
       if (!mounted) return;
       setState(() => _purchasing = false);
@@ -120,9 +125,11 @@ class _BillingScreenState extends State<BillingScreen>
   }
 
   Future<void> _restoreApple() async {
+    final iap = _iap;
+    if (iap == null) return;
     setState(() => _purchasing = true);
     try {
-      await _iap.restore();
+      await iap.restore();
     } catch (_) {
       if (!mounted) return;
       showAppSnackBar(
@@ -139,7 +146,7 @@ class _BillingScreenState extends State<BillingScreen>
   }
 
   void _onIapEvent() {
-    final e = _iap.events.value;
+    final e = _iap?.events.value;
     if (e == null || !mounted) return;
     if (e.kind != IapEventKind.pending) setState(() => _purchasing = false);
     switch (e.kind) {
@@ -181,25 +188,29 @@ class _BillingScreenState extends State<BillingScreen>
       _error = null;
     });
     try {
-      final b = await context.read<AuthProvider>().fetchBilling();
+      final auth = context.read<AuthProvider>();
+      // Memberships can be empty after a partial session restore; refresh so
+      // owner plans aren't hidden behind "only the workshop owner…".
+      if (auth.memberships.isEmpty || !auth.isOwner) {
+        try {
+          await auth.refreshIdentity();
+        } catch (_) {}
+      }
+      final b = await auth.fetchBilling();
       if (!mounted) return;
       setState(() {
         _billing = b;
-        _loading = false;
+        _error = null;
       });
       if (AppleIapService.isSupported && _products.isEmpty) _loadProducts();
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _error = e.userMessage;
-        _loading = false;
-      });
+      setState(() => _error = e.userMessage);
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _error = 'Could not load billing status.';
-        _loading = false;
-      });
+      setState(() => _error = 'Could not load billing status.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -315,14 +326,12 @@ class _BillingScreenState extends State<BillingScreen>
                   else if (isOwner && _isApple)
                     Text(
                       'This subscription is billed through the App Store. Manage it on the iPhone or iPad that bought it.',
-                      style: GoogleFonts.poppins(
-                        color: Theme.of(context).hintColor,
-                      ),
+                      style: AppFonts.body(color: Theme.of(context).hintColor),
                     )
                   else if (isOwner) ...[
                     Text(
                       'Plans',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.subtitle,
                         fontWeight: FontWeight.w700,
                       ),
@@ -357,9 +366,7 @@ class _BillingScreenState extends State<BillingScreen>
                   ] else
                     Text(
                       'Only the workshop owner can change the subscription.',
-                      style: GoogleFonts.poppins(
-                        color: Theme.of(context).hintColor,
-                      ),
+                      style: AppFonts.body(color: Theme.of(context).hintColor),
                     ),
                 ],
               ),
@@ -376,7 +383,7 @@ class _BillingScreenState extends State<BillingScreen>
   ];
 
   List<Widget> _applePlans() {
-    final hint = GoogleFonts.poppins(
+    final hint = AppFonts.body(
       fontSize: AppText.caption,
       color: Theme.of(context).hintColor,
     );
@@ -385,7 +392,7 @@ class _BillingScreenState extends State<BillingScreen>
       // App Review (3.1.2(c)) needs what the price buys stated next to it.
       Text(
         'Garage Pro includes',
-        style: GoogleFonts.poppins(
+        style: AppFonts.body(
           fontSize: AppText.subtitle,
           fontWeight: FontWeight.w700,
         ),
@@ -403,7 +410,7 @@ class _BillingScreenState extends State<BillingScreen>
                 color: Theme.of(context).colorScheme.primary,
               ),
               const SizedBox(width: 8),
-              Expanded(child: Text(b, style: GoogleFonts.poppins())),
+              Expanded(child: Text(b, style: AppFonts.body())),
             ],
           ),
         ),
@@ -416,7 +423,7 @@ class _BillingScreenState extends State<BillingScreen>
       const SizedBox(height: 16),
       Text(
         'Plans',
-        style: GoogleFonts.poppins(
+        style: AppFonts.body(
           fontSize: AppText.subtitle,
           fontWeight: FontWeight.w700,
         ),
@@ -442,27 +449,15 @@ class _BillingScreenState extends State<BillingScreen>
         )
       else
         for (final p in _products) ...[
-          Card(
-            child: ListTile(
-              leading: Icon(
-                p.id.endsWith('yearly')
-                    ? Icons.calendar_today_rounded
-                    : Icons.calendar_month_rounded,
-              ),
-              title: Text(
-                p.title.isEmpty ? p.id : p.title,
-                style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                p.id.endsWith('yearly')
-                    ? '${p.price} per year · 12 months of Garage Pro, auto-renews yearly'
-                    : '${p.price} per month · 1 month of Garage Pro, auto-renews monthly',
-              ),
-              trailing: FilledButton(
-                onPressed: _purchasing ? null : () => _buyApple(p),
-                child: const Text('Subscribe'),
-              ),
-            ),
+          _PlanActionCard(
+            icon: p.id.endsWith('yearly')
+                ? Icons.calendar_today_rounded
+                : Icons.calendar_month_rounded,
+            title: p.title.isEmpty ? p.id : p.title,
+            subtitle: p.id.endsWith('yearly')
+                ? '${p.price} per year · 12 months of Garage Pro, auto-renews yearly'
+                : '${p.price} per month · 1 month of Garage Pro, auto-renews monthly',
+            onSubscribe: _purchasing ? null : () => _buyApple(p),
           ),
           const SizedBox(height: 8),
         ],
@@ -532,19 +527,25 @@ class _BillingScreenState extends State<BillingScreen>
     final b = _billing ?? {};
     final status = (b['status'] as String?) ?? 'unknown';
     final plan = (b['plan_tier'] as String?) ?? 'trial';
-    final trialEnds = b['trial_ends_at'] as String?;
+    final trialRaw = b['trial_ends_at'];
+    final trialEnds = trialRaw is String ? trialRaw : trialRaw?.toString();
     String subtitle = 'Plan: $plan';
-    if (trialEnds != null && status == 'trialing') {
+    if (trialEnds != null &&
+        trialEnds.isNotEmpty &&
+        trialEnds != 'null' &&
+        status == 'trialing') {
       final end = DateTime.tryParse(trialEnds)?.toLocal();
       if (end != null) {
         final left = AppDateFormatter.daysUntil(end);
-        subtitle =
-            'Trial ends ${AppDateFormatter.formatDate(end)}'
-            '${left < 0
-                ? ' (expired)'
-                : left == 0
-                ? ' (today)'
-                : ' ($left day${left == 1 ? '' : 's'} left)'}';
+        if (left < 0) {
+          subtitle = 'Trial expired on ${AppDateFormatter.formatDate(end)}';
+        } else if (left == 0) {
+          subtitle = 'Trial ends today';
+        } else {
+          subtitle =
+              'Trial ends ${AppDateFormatter.formatDate(end)}'
+              ' ($left day${left == 1 ? '' : 's'} left)';
+        }
       }
     }
     Color dot = Colors.green;
@@ -559,7 +560,7 @@ class _BillingScreenState extends State<BillingScreen>
         leading: Icon(Icons.circle, color: dot, size: 14),
         title: Text(
           'Status: ${subscriptionStatusLabel(status)}',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(subtitle),
       ),
@@ -574,21 +575,66 @@ class _BillingScreenState extends State<BillingScreen>
     num? price,
     required String per,
   }) {
+    return _PlanActionCard(
+      icon: icon,
+      title: title,
+      subtitle: price == null
+          ? subtitle
+          : '${CurrencyFormatter.format(price.toDouble())} / $per · $subtitle',
+      onSubscribe: () => _checkout(plan),
+    );
+  }
+}
+
+/// Plan row that never overflows on narrow widths (ListTile+FilledButton did).
+class _PlanActionCard extends StatelessWidget {
+  const _PlanActionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onSubscribe,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onSubscribe;
+
+  @override
+  Widget build(BuildContext context) {
     return Card(
-      child: ListTile(
-        leading: Icon(icon),
-        title: Text(
-          title,
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text(
-          price == null
-              ? subtitle
-              : '${CurrencyFormatter.format(price.toDouble())} / $per · $subtitle',
-        ),
-        trailing: FilledButton(
-          onPressed: () => _checkout(plan),
-          child: const Text('Subscribe'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(icon),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppFonts.body(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppFonts.body(
+                      fontSize: AppText.label,
+                      color: Theme.of(context).hintColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilledButton(
+              onPressed: onSubscribe,
+              child: const Text('Subscribe'),
+            ),
+          ],
         ),
       ),
     );

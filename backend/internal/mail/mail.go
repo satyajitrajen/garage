@@ -26,4 +26,8 @@ func (s SMTPSender) Send(to, subject, body string) error {
 
 type LogSender struct{}
 
-func (LogSender) Send(to, subject, body string) error { return nil }
+// Send prints the message so local/dev can grab verify/reset links without SMTP.
+func (LogSender) Send(to, subject, body string) error {
+	fmt.Printf("mail[dev] to=%s subject=%q\n%s\n", to, subject, body)
+	return nil
+}

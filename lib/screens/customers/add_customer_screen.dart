@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/customer.dart';
@@ -34,6 +34,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   /// Set by the first submit attempt; from then on fields re-validate
   /// as they are edited, so fixed errors clear immediately.
   bool _submitted = false;
+  bool _saving = false;
 
   bool get isEditing => widget.customerToEdit != null;
 
@@ -58,6 +59,11 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   FuelType _fuelType = FuelType.petrol;
   bool _sameAsPhone = true;
   bool _hasVehicle = true;
+
+  /// Set while "Save Customer Only" runs: the vehicle section is ignored
+  /// (neither validated nor saved) even when its toggle is on.
+  bool _customerOnly = false;
+  bool get _vehicleRequired => _hasVehicle && !_customerOnly;
   bool _showMoreCustomer = false;
   bool _showMoreVehicle = false;
   Customer? _createdCustomer;
@@ -108,12 +114,34 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   Future<void> _handleSave({
     bool startJob = false,
     bool createQuote = false,
+    bool customerOnly = false,
   }) async {
+    if (_saving) return;
+    _customerOnly = customerOnly;
     if (!_submitted) setState(() => _submitted = true);
     if (!_formKey.currentState!.validate()) return;
 
     final provider = Provider.of<GarageProvider>(context, listen: false);
+    setState(() => _saving = true);
+    try {
+      await _handleSaveBody(
+        provider,
+        startJob: startJob,
+        createQuote: createQuote,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
+  Future<void> _handleSaveBody(
+    GarageProvider provider, {
+    required bool startJob,
+    required bool createQuote,
+  }) async {
     if (isEditing) {
       // Build explicitly from controllers instead of copyWith: copyWith
       // treats null as "keep existing", so cleared fields would silently
@@ -181,7 +209,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
 
     // Reject a duplicate plate before creating the customer, so a taken plate
     // doesn't leave a customer behind without the vehicle.
-    if (_hasVehicle && _regNoController.text.trim().isNotEmpty) {
+    if (_vehicleRequired && _regNoController.text.trim().isNotEmpty) {
       final existing = provider.vehicleWithRegistration(
         _regNoController.text.trim(),
       );
@@ -203,7 +231,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     if (!mounted) return;
 
     Vehicle? createdVehicle;
-    if (_hasVehicle && _regNoController.text.trim().isNotEmpty) {
+    if (_vehicleRequired && _regNoController.text.trim().isNotEmpty) {
       final newVehicle = Vehicle(
         id: const Uuid().v4(),
         customerId: createdCustomer.id,
@@ -272,7 +300,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
       appBar: AppBar(
         title: Text(
           isEditing ? 'Edit Customer' : 'Add New Customer',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
       body: Form(
@@ -339,7 +367,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 activeColor: palette.primary,
                 title: Text(
                   'WhatsApp number is same as Mobile',
-                  style: GoogleFonts.poppins(fontSize: AppText.body),
+                  style: AppFonts.body(fontSize: AppText.body),
                 ),
                 onChanged: (val) => setState(() => _sameAsPhone = val ?? true),
               ),
@@ -445,7 +473,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                     // track read as an unlabeled red button.
                     Text(
                       'Add vehicle',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.caption,
                         color: palette.textSecondary,
                       ),
@@ -472,7 +500,8 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                     prefixIcon: Icon(Icons.pin_rounded, color: palette.primary),
                   ),
                   validator: (val) {
-                    if (_hasVehicle && (val == null || val.trim().isEmpty)) {
+                    if (_vehicleRequired &&
+                        (val == null || val.trim().isEmpty)) {
                       return 'Registration number is required';
                     }
                     return null;
@@ -492,7 +521,8 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                           hintText: 'e.g. Maruti / Hyundai / Honda',
                         ),
                         validator: (val) =>
-                            _hasVehicle && (val == null || val.trim().isEmpty)
+                            _vehicleRequired &&
+                                (val == null || val.trim().isEmpty)
                             ? 'Required'
                             : null,
                       ),
@@ -507,7 +537,8 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                           hintText: 'e.g. Swift / Creta / City',
                         ),
                         validator: (val) =>
-                            _hasVehicle && (val == null || val.trim().isEmpty)
+                            _vehicleRequired &&
+                                (val == null || val.trim().isEmpty)
                             ? 'Required'
                             : null,
                       ),
@@ -530,7 +561,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                     ),
                   ),
                   validator: (val) =>
-                      _hasVehicle && (val == null || val.trim().isEmpty)
+                      _vehicleRequired && (val == null || val.trim().isEmpty)
                       ? 'KM is required'
                       : null,
                 ),
@@ -539,7 +570,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 // Fuel Type
                 Text(
                   'Fuel Type',
-                  style: GoogleFonts.poppins(
+                  style: AppFonts.body(
                     fontSize: AppText.caption,
                     fontWeight: FontWeight.w600,
                     color: palette.textSecondary,
@@ -623,7 +654,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () => _handleSave(),
+                    onPressed: _saving ? null : () => _handleSave(),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       backgroundColor: palette.primary,
@@ -636,7 +667,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () => _handleSave(startJob: true),
+                    onPressed: _saving
+                        ? null
+                        : () => _handleSave(startJob: true),
                     icon: const Icon(Icons.add_task_rounded),
                     label: const Text('Save & Start Job Card'),
                     style: ElevatedButton.styleFrom(
@@ -651,8 +684,10 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () => _handleSave(createQuote: true),
-                        icon: const Icon(Icons.request_quote_rounded, size: 18),
+                        onPressed: _saving
+                            ? null
+                            : () => _handleSave(createQuote: true),
+                        icon: const Icon(Icons.description_rounded, size: 18),
                         label: const Text('Create Estimate'),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
@@ -662,7 +697,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => _handleSave(),
+                        onPressed: _saving
+                            ? null
+                            : () => _handleSave(customerOnly: true),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           side: BorderSide(color: palette.textMuted),
@@ -677,7 +714,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () => _handleSave(),
+                    onPressed: _saving ? null : () => _handleSave(),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
@@ -727,7 +764,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         Flexible(
           child: Text(
             title,
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.title,
               fontWeight: FontWeight.w700,
               color: context.palette.textPrimary,

@@ -1,12 +1,7 @@
 import 'maintenance_item.dart';
 import 'payment.dart';
 
-enum InvoiceStatus {
-  paid,
-  partial,
-  pending,
-  cancelled,
-}
+enum InvoiceStatus { paid, partial, pending, cancelled }
 
 extension InvoiceStatusExtension on InvoiceStatus {
   String get displayName {
@@ -32,6 +27,7 @@ class Invoice {
   final int kmReading;
   final List<MaintenanceItem> items;
   final double discountAmount;
+
   /// Document-level GST rate. Only used by legacy invoices
   /// ([perItemTax] false); newer invoices tax each line at its own rate.
   final double taxPercent;
@@ -60,8 +56,8 @@ class Invoice {
     this.cancelledAt,
     this.notes,
     this.termsAndConditions,
-  })  : payments = payments ?? [],
-        invoiceDate = invoiceDate ?? DateTime.now();
+  }) : payments = payments ?? [],
+       invoiceDate = invoiceDate ?? DateTime.now();
 
   double get partsSubtotal => items
       .where((item) => !item.isLabour)
@@ -72,7 +68,8 @@ class Invoice {
       .fold(0.0, (sum, item) => sum + item.taxableAmount);
 
   double get grossSubtotal => partsSubtotal + labourSubtotal;
-  double get taxableSubtotal => (grossSubtotal - discountAmount).clamp(0, double.infinity);
+  double get taxableSubtotal =>
+      (grossSubtotal - discountAmount).clamp(0, double.infinity);
 
   /// GST per rate (rate → tax amount), after the document discount is spread
   /// pro-rata across lines. Legacy invoices have a single entry.
@@ -160,8 +157,9 @@ class Invoice {
       dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
       cancelledAt: cancelledAt ?? this.cancelledAt,
       notes: clearNotes ? null : (notes ?? this.notes),
-      termsAndConditions:
-          clearTerms ? null : (termsAndConditions ?? this.termsAndConditions),
+      termsAndConditions: clearTerms
+          ? null
+          : (termsAndConditions ?? this.termsAndConditions),
     );
   }
 }

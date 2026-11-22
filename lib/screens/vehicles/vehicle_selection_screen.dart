@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../models/customer.dart';
 import '../../models/vehicle.dart';
@@ -8,6 +8,7 @@ import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/date_formatter.dart';
+import '../../utils/grouped_number.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../job_cards/create_job_card_screen.dart';
 import '../quotations/create_quotation_screen.dart';
@@ -109,7 +110,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
       appBar: AppBar(
         title: Text(
           'Select Vehicle',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+          style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
         actions: [
           TextButton.icon(
@@ -117,7 +118,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
             icon: Icon(Icons.add_rounded, color: palette.primary),
             label: Text(
               'Add Vehicle',
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 color: palette.primary,
                 fontWeight: FontWeight.w600,
               ),
@@ -139,7 +140,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                   backgroundColor: palette.primary.withOpacity(0.12),
                   child: Text(
                     widget.customer.name.substring(0, 1).toUpperCase(),
-                    style: GoogleFonts.poppins(
+                    style: AppFonts.body(
                       fontSize: AppText.headline,
                       fontWeight: FontWeight.w700,
                       color: palette.primary,
@@ -153,7 +154,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                     children: [
                       Text(
                         widget.customer.name,
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.title,
                           fontWeight: FontWeight.w700,
                           color: palette.textPrimary,
@@ -172,7 +173,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                           const SizedBox(width: 4),
                           Text(
                             widget.customer.phone,
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.caption,
                               color: palette.textSecondary,
                             ),
@@ -189,7 +190,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                             ),
                             child: Text(
                               '${vehicles.length} ${vehicles.length == 1 ? 'Vehicle' : 'Vehicles'}',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 fontWeight: FontWeight.w600,
                                 color: palette.textPrimary,
@@ -311,7 +312,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                             Text(
                                               vehicle.registrationNumber,
                                               maxLines: 1,
-                                              style: GoogleFonts.poppins(
+                                              style: AppFonts.body(
                                                 fontSize: AppText.body,
                                                 fontWeight: FontWeight.w700,
                                                 letterSpacing: 0.8,
@@ -335,7 +336,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                     ),
                                     child: Text(
                                       vehicle.fuelType.displayName,
-                                      style: GoogleFonts.poppins(
+                                      style: AppFonts.body(
                                         fontSize: AppText.label,
                                         fontWeight: FontWeight.w600,
                                         color: palette.primary,
@@ -347,7 +348,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                               const SizedBox(height: 12),
                               Text(
                                 vehicle.displayName,
-                                style: GoogleFonts.poppins(
+                                style: AppFonts.body(
                                   fontSize: AppText.title,
                                   fontWeight: FontWeight.w700,
                                   color: palette.textPrimary,
@@ -365,8 +366,8 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '${vehicle.currentKm.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')} KM',
-                                    style: GoogleFonts.poppins(
+                                    '${groupDigits(vehicle.currentKm)} KM',
+                                    style: AppFonts.body(
                                       fontSize: AppText.caption,
                                       fontWeight: FontWeight.w500,
                                       color: palette.textSecondary,
@@ -382,7 +383,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                     const SizedBox(width: 4),
                                     Text(
                                       '${vehicle.year} Model',
-                                      style: GoogleFonts.poppins(
+                                      style: AppFonts.body(
                                         fontSize: AppText.caption,
                                         color: palette.textSecondary,
                                       ),
@@ -398,7 +399,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                     const SizedBox(width: 4),
                                     Text(
                                       vehicle.color!,
-                                      style: GoogleFonts.poppins(
+                                      style: AppFonts.body(
                                         fontSize: AppText.caption,
                                         color: palette.textSecondary,
                                       ),
@@ -410,7 +411,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                 const SizedBox(height: 8),
                                 Text(
                                   'Last serviced: ${AppDateFormatter.formatDate(vehicle.lastServiceDate!)} (${visits == 1 ? '1 visit' : '$visits visits'})',
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.label,
                                     color: palette.paid,
                                     fontWeight: FontWeight.w500,
@@ -426,7 +427,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                       'Tap to select & continue',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.poppins(
+                                      style: AppFonts.body(
                                         fontSize: AppText.caption,
                                         fontWeight: FontWeight.w600,
                                         color: palette.primary,

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
@@ -82,6 +82,10 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
     if (vehicle != null) {
       _selectedVehicle = vehicle;
       _kmController.text = groupDigits(vehicle.currentKm);
+    }
+    // Only jump straight to the items step when the hero card passed both a
+    // customer and its vehicle; a customer alone still lands on vehicle step.
+    if (customer != null && vehicle != null) {
       _currentStep = 2;
     } else if (customer != null) {
       _currentStep = 1;
@@ -163,11 +167,11 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
         );
         return;
       }
-      final gross = _selectedItems.fold(0.0, (sum, i) => sum + i.totalAmount);
+      final gross = _selectedItems.fold(0.0, (sum, i) => sum + i.taxableAmount);
       if (discount > gross) {
         showAppSnackBar(
           context,
-          'Discount cannot exceed subtotal of ${CurrencyFormatter.format(gross)}',
+          'Discount cannot exceed subtotal of ${CurrencyFormatter.formatBill(gross)}',
           type: SnackBarType.info,
         );
         return;
@@ -226,8 +230,8 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
             },
           ),
           title: Text(
-            'Quick Service Flow',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+            'Quick bill',
+            style: AppFonts.body(fontWeight: FontWeight.w700),
           ),
         ),
         body: Column(
@@ -290,7 +294,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.label,
               fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
               color: isActive ? palette.primary : palette.textSecondary,
@@ -348,7 +352,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
               Expanded(
                 child: Text(
                   'Choose customer',
-                  style: GoogleFonts.poppins(
+                  style: AppFonts.body(
                     fontSize: AppText.title,
                     fontWeight: FontWeight.w700,
                   ),
@@ -428,9 +432,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                         ),
                         title: Text(
                           c.name,
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: AppFonts.body(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
                           '${c.phone} · ${vehicles.length} ${vehicles.length == 1 ? 'vehicle' : 'vehicles'}',
@@ -467,7 +469,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                   children: [
                     Text(
                       'Choose vehicle',
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.title,
                         fontWeight: FontWeight.w700,
                       ),
@@ -476,7 +478,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                       'For ${_selectedCustomer!.name}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
+                      style: AppFonts.body(
                         fontSize: AppText.caption,
                         color: palette.primary,
                         fontWeight: FontWeight.w600,
@@ -525,7 +527,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                   ),
                   title: Text(
                     v.registrationNumber,
-                    style: GoogleFonts.poppins(
+                    style: AppFonts.body(
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.5,
                     ),
@@ -592,7 +594,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                     children: [
                       Text(
                         'Work & parts',
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.title,
                           fontWeight: FontWeight.w700,
                         ),
@@ -601,7 +603,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                         '${_selectedVehicle!.registrationNumber} (${_selectedVehicle!.displayName})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
+                        style: AppFonts.body(
                           fontSize: AppText.caption,
                           color: palette.primary,
                         ),
@@ -670,9 +672,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Text(
                               'No items added yet',
-                              style: GoogleFonts.poppins(
-                                color: palette.textMuted,
-                              ),
+                              style: AppFonts.body(color: palette.textMuted),
                             ),
                           )
                         : const EmptyStateWidget(
@@ -694,9 +694,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                           child: ListTile(
                             title: Text(
                               item.name,
-                              style: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: AppFonts.body(fontWeight: FontWeight.w600),
                             ),
                             subtitle: Text(
                               '${formatQuantity(item.quantity)} ${item.unit} x ${CurrencyFormatter.format(item.unitPrice)}',
@@ -706,7 +704,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                               children: [
                                 Text(
                                   CurrencyFormatter.format(item.totalAmount),
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontWeight: FontWeight.w700,
                                     color: palette.primary,
                                   ),
@@ -750,7 +748,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                         children: [
                           Text(
                             'Subtotal: ${CurrencyFormatter.format(subtotal)}',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               color: palette.textMuted,
                             ),
@@ -758,7 +756,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                           if (discount > 0)
                             Text(
                               'Discount: -${CurrencyFormatter.format(discount)}',
-                              style: GoogleFonts.poppins(
+                              style: AppFonts.body(
                                 fontSize: AppText.label,
                                 color: palette.paid,
                                 fontWeight: FontWeight.w600,
@@ -766,7 +764,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                             ),
                           Text(
                             'GST: ${CurrencyFormatter.format(tax)}',
-                            style: GoogleFonts.poppins(
+                            style: AppFonts.body(
                               fontSize: AppText.label,
                               color: palette.textMuted,
                             ),
@@ -783,7 +781,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                               children: [
                                 Text(
                                   'Net Bill Total:',
-                                  style: GoogleFonts.poppins(
+                                  style: AppFonts.body(
                                     fontSize: AppText.caption,
                                     color: palette.textMuted,
                                   ),
@@ -793,7 +791,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                                   alignment: Alignment.centerLeft,
                                   child: Text(
                                     CurrencyFormatter.format(netGrandTotal),
-                                    style: GoogleFonts.poppins(
+                                    style: AppFonts.body(
                                       fontSize: AppText.headline,
                                       fontWeight: FontWeight.w700,
                                       color: palette.primary,
@@ -866,7 +864,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
           const SizedBox(height: 16),
           Text(
             'Job Card & Bill Generated!',
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.headline,
               fontWeight: FontWeight.w700,
             ),
@@ -874,7 +872,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
           const SizedBox(height: 6),
           Text(
             'Bill #${inv.invoiceNumber}',
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.title,
               fontWeight: FontWeight.w700,
               color: palette.primary,
@@ -884,7 +882,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
             const SizedBox(height: 6),
             Text(
               'Job Card #${job.jobCardNumber} • Marked Delivered',
-              style: GoogleFonts.poppins(
+              style: AppFonts.body(
                 fontSize: AppText.caption,
                 fontWeight: FontWeight.w600,
                 color: palette.paid,
@@ -894,7 +892,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
           const SizedBox(height: 6),
           Text(
             'Total Amount: ${CurrencyFormatter.format(inv.grandTotal)} • Pending Due: ${CurrencyFormatter.format(inv.balanceDue)}',
-            style: GoogleFonts.poppins(
+            style: AppFonts.body(
               fontSize: AppText.body,
               color: palette.textSecondary,
             ),
@@ -905,8 +903,9 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
             GradientButton(
               width: double.infinity,
               onPressed: () {
-                if (!ensurePermission(context, Permissions.paymentsRecord))
+                if (!ensurePermission(context, Permissions.paymentsRecord)) {
                   return;
+                }
                 Navigator.push(
                   context,
                   MaterialPageRoute(

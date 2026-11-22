@@ -364,12 +364,12 @@ final _scenarios = <_Scenario>[
   _Scenario('Dashboard', (_) => const DashboardScreen()),
   _Scenario('Main navigation', (_) => const MainNavigationScreen(),
     exercise: (tester, _) async {
-      for (final label in ['Jobs', 'Clients', 'Bills', 'More', 'Home']) {
+      for (final label in ['Jobs', 'Customers', 'Bills', 'Profile', 'Home']) {
         await _tap(tester, find.text(label));
         await _sweepVerticalContent(tester);
       }
     }),
-  _Scenario('More menu', (_) => const MoreMenuScreen()),
+  _Scenario('Profile tab', (_) => const MoreMenuScreen()),
   _Scenario('Customers list', (_) => const CustomersListScreen()),
   _Scenario('Customer selection', (_) => const CustomersListScreen(isSelectionMode: true)),
   _Scenario('Customer detail tabs', (f) => CustomerDetailScreen(customer: f.customer), exercise: _tabs),
@@ -491,9 +491,9 @@ final _scenarios = <_Scenario>[
       await tester.enterText(find.byType(TextField).first, 'MH');
       await tester.pumpAndSettle();
     }),
-  _Scenario('Home new job card picks a customer', (_) => const DashboardScreen(),
+  _Scenario('Home book card picks a customer', (_) => const DashboardScreen(),
     open: (tester, f) async {
-      await _tap(tester, find.text('New job card'));
+      await _tap(tester, find.text('Select customer'));
       expect(find.byType(CustomersListScreen), findsOneWidget);
     }),
 ];
@@ -503,8 +503,8 @@ final _scenarios = <_Scenario>[
 /// "overflows". Register the SDK's bundled Roboto (metrics within a few % of
 /// Inter; the 1.3x text-scale cases cover the difference) under the exact
 /// family names the app resolves. The tester ignores fontFamilyFallback, so
-/// each google_fonts variant name (`Poppins_regular`, `Poppins_700`, ...) is
-/// registered individually, plus the Material theme default 'Roboto'.
+/// each google_fonts variant name (`Manrope_regular`, `Manrope_700`, ...)
+/// is registered individually, plus the Material theme default 'Roboto'.
 Future<void> _loadProportionalFonts() async {
   final root = Platform.environment['FLUTTER_ROOT'];
   if (root == null) return;
@@ -528,10 +528,15 @@ Future<void> _loadProportionalFonts() async {
     await (FontLoader(family)..addFont(Future.value(data))).load();
   }
 
-  for (var w = 100; w <= 900; w += 100) {
-    await register(w == 400 ? 'Poppins_regular' : 'Poppins_$w', robotoFor(w));
+  for (final family in ['Manrope']) {
+    for (var w = 100; w <= 900; w += 100) {
+      await register(
+        w == 400 ? '${family}_regular' : '${family}_$w',
+        robotoFor(w),
+      );
+    }
+    await register(family, 'roboto-regular.ttf');
   }
-  await register('Poppins', 'roboto-regular.ttf');
   final roboto = FontLoader('Roboto');
   for (final w in [300, 400, 500, 700, 900]) {
     final data = read(robotoFor(w));

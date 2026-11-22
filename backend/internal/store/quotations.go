@@ -93,10 +93,10 @@ func (s *Store) UpdateQuotation(ctx context.Context, garageID string, q models.Q
 	updated, err := scanQuotation(tx.QueryRow(ctx,
 		`UPDATE quotations SET customer_id=$3, vehicle_id=$4, km_reading=$5,
 		                        overall_discount=$6, tax_percent=$7, validity_days=$8,
-		                        status=$9, notes=$10, valid_until=$11, per_item_tax=$12
+		                        notes=$9, valid_until=$10, per_item_tax=$11
 		 WHERE garage_id = $1 AND id = $2 RETURNING `+quotationColumns,
 		garageID, q.ID, q.CustomerID, q.VehicleID, q.KmReading, q.OverallDiscount,
-		q.TaxPercent, q.ValidityDays, q.Status, q.Notes, q.ValidUntil, q.PerItemTax))
+		q.TaxPercent, q.ValidityDays, q.Notes, q.ValidUntil, q.PerItemTax))
 	if err != nil {
 		return models.Quotation{}, mapPGError(err)
 	}

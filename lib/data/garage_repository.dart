@@ -20,7 +20,9 @@ abstract class GarageRepository {
 
   /// Saves the garage profile (invoice header) and business config together.
   Future<(GarageProfile, AppConfig)> updateSettings(
-      GarageProfile profile, AppConfig config);
+    GarageProfile profile,
+    AppConfig config,
+  );
 
   Future<List<Customer>> fetchCustomers();
   Future<Customer> createCustomer(Customer customer);
@@ -49,7 +51,10 @@ abstract class GarageRepository {
   Future<List<Quotation>> fetchQuotations();
   Future<Quotation> createQuotation(Quotation quotation);
   Future<Quotation> updateQuotation(Quotation quotation);
-  Future<Quotation> updateQuotationStatus(String quotationId, QuotationStatus status);
+  Future<Quotation> updateQuotationStatus(
+    String quotationId,
+    QuotationStatus status,
+  );
 
   Future<List<Invoice>> fetchInvoices();
   Future<Invoice> createInvoice(Invoice invoice);

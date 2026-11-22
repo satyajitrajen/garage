@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:garage_manager/theme/app_fonts.dart';
+import '../theme/app_dimens.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_text.dart';
 
@@ -23,54 +24,70 @@ class EmptyStateWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
 
-    return Center(
-      child: SingleChildScrollView(
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        // Always scrollable so a parent RefreshIndicator works on empty lists.
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: palette.primaryLight,
-                shape: BoxShape.circle,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: constraints.hasBoundedHeight
+                ? (constraints.maxHeight - 96).clamp(0, double.infinity)
+                : 0,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              // Keep the empty state readable on tablets.
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Soft grey tile + red icon (GARAGI service-tile language).
+                  Container(
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
+                      color: palette.cardAlt,
+                      borderRadius: BorderRadius.circular(AppDimens.radiusTile),
+                    ),
+                    child: Icon(icon, size: 40, color: palette.primary),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: AppFonts.body(
+                      fontSize: AppText.title,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    description,
+                    textAlign: TextAlign.center,
+                    style: AppFonts.body(
+                      fontSize: AppText.body,
+                      color: palette.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (buttonText != null && onButtonPressed != null) ...[
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: onButtonPressed,
+                        child: Text(buttonText!.toUpperCase()),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              child: Icon(icon, size: 54, color: palette.primary),
             ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: AppText.title,
-                fontWeight: FontWeight.w700,
-                color: palette.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: AppText.body,
-                color: palette.textSecondary,
-                height: 1.4,
-              ),
-            ),
-            if (buttonText != null && onButtonPressed != null) ...[
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                onPressed: onButtonPressed,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text(buttonText!),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

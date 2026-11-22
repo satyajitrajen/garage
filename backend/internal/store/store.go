@@ -17,6 +17,10 @@ var (
 	// ErrForbidden marks an authorization mismatch detected in the store
 	// layer (e.g. an invite consumed by a user it was not issued to).
 	ErrForbidden = errors.New("forbidden")
+	// ErrLocked is a state guard (paid or cancelled invoice, plan cap).
+	ErrLocked = errors.New("locked")
+	// ErrConflict is a unique-state clash (provider subscription already linked).
+	ErrConflict = errors.New("conflict")
 )
 
 // Payment guard sentinels for the atomic record path.

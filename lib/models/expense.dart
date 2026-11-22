@@ -110,13 +110,13 @@ class GarageExpense {
 
   /// Copy with no receipt (copyWith can't null a field).
   GarageExpense clearReceipt() => GarageExpense(
-        id: id,
-        title: title,
-        category: category,
-        amount: amount,
-        expenseDate: expenseDate,
-        paymentMode: paymentMode,
-        vendorName: vendorName,
-        notes: notes,
-      );
+    id: id,
+    title: title,
+    category: category,
+    amount: amount,
+    expenseDate: expenseDate,
+    paymentMode: paymentMode,
+    vendorName: vendorName,
+    notes: notes,
+  );
 }

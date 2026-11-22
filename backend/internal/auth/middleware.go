@@ -110,6 +110,34 @@ func RequireGarage(memberships MembershipProvider) func(http.Handler) http.Handl
 
 // RequirePermission lets owners through unconditionally and checks staff
 // against the membership's permission array.
+// HasPermission is true for the owner or a member who holds key.
+func HasPermission(ctx context.Context, key string) bool {
+	if Role(ctx) == "owner" {
+		return true
+	}
+	for _, p := range Permissions(ctx) {
+		if p == key {
+			return true
+		}
+	}
+	return false
+}
+
+// RequireAnyPermission allows the owner or a member holding one of keys.
+func RequireAnyPermission(keys ...string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			for _, key := range keys {
+				if HasPermission(r.Context(), key) {
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
+			httputil.Error(w, 403, "forbidden", "missing permission")
+		})
+	}
+}
+
 func RequirePermission(key string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
