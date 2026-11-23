@@ -5,13 +5,16 @@ import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../data/garage_profile.dart';
+import '../../models/customer.dart';
 import '../../models/invoice.dart';
+import '../../models/vehicle.dart';
 import '../../models/maintenance_item.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/contact_actions.dart';
+import '../../utils/phone_format.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/gst_lines.dart';
 import '../../utils/date_formatter.dart';
@@ -20,6 +23,7 @@ import '../../utils/quantity_formatter.dart';
 import '../payments/payment_collection_screen.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
+import '../../utils/grouped_number.dart';
 
 class InvoicePreviewScreen extends StatefulWidget {
   final String invoiceId;
@@ -76,28 +80,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
             tooltip: 'Share Bill',
             onPressed: _sharing
                 ? null
-                : () async {
-                    final lines = [
-                      '${profile.name} — ${profile.gstin.trim().isEmpty ? 'Bill' : 'Tax Invoice'} ${invoice.invoiceNumber}',
-                      'Customer: ${customer?.name ?? '-'}',
-                      if (vehicle != null)
-                        'Vehicle: ${vehicle.registrationNumber}',
-                      'Grand Total: ${CurrencyFormatter.formatBill(invoice.grandTotal)}',
-                      'Balance Due: ${CurrencyFormatter.formatBill(invoice.balanceDue)}',
-                      if (invoice.dueDate != null)
-                        'Due Date: ${AppDateFormatter.formatDate(invoice.dueDate!)}',
-                    ];
-                    setState(() => _sharing = true);
-                    try {
-                      await ContactActions.shareText(
-                        context,
-                        title: 'Bill ${invoice.invoiceNumber}',
-                        text: lines.join('\n'),
-                      );
-                    } finally {
-                      if (mounted) setState(() => _sharing = false);
-                    }
-                  },
+                : () => _share(invoice, customer, vehicle, profile),
           ),
           // Cancel action is only meaningful while nothing has been paid and
           // the invoice is still active — paid invoices need a refund flow and
@@ -174,7 +157,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                                 profile.city,
                               ].where((e) => e.trim().isNotEmpty).join(', '),
                               if (profile.phone.trim().isNotEmpty)
-                                'Ph ${profile.phone}',
+                                'Ph ${formatPhone(profile.phone)}',
                               if (profile.email.trim().isNotEmpty)
                                 profile.email,
                             ].where((e) => e.trim().isNotEmpty))
@@ -204,57 +187,66 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       // Invoice facts shrink to fit next to a long seller
                       // block on narrow screens / large text.
                       Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
+                        // Align pins the block to the card's right edge;
+                        // without it the loose slot left it mid-card.
+                        child: Align(
                           alignment: Alignment.topRight,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              // Only a GST-registered garage can issue a tax
-                              // invoice; without a GSTIN this is a plain bill.
-                              Text(
-                                profile.gstin.trim().isEmpty
-                                    ? 'Bill'
-                                    : 'Tax invoice',
-                                style: AppFonts.body(
-                                  fontSize: AppText.label,
-                                  color: palette.textMuted,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.topRight,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                // Only a GST-registered garage can issue a tax
+                                // invoice; without a GSTIN this is a plain bill.
+                                Text(
+                                  profile.gstin.trim().isEmpty
+                                      ? 'Bill'
+                                      : 'Tax invoice',
+                                  style: AppFonts.body(
+                                    fontSize: AppText.label,
+                                    color: palette.textMuted,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                invoice.invoiceNumber,
-                                style: AppFonts.body(
-                                  fontSize: AppText.body,
-                                  fontWeight: FontWeight.w600,
+                                Text(
+                                  invoice.invoiceNumber,
+                                  style: AppFonts.body(
+                                    fontSize: AppText.body,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              _metaLine(
-                                'Date',
-                                AppDateFormatter.formatDate(
-                                  invoice.invoiceDate,
-                                ),
-                                palette,
-                              ),
-                              if (invoice.dueDate != null)
+                                const SizedBox(height: 6),
                                 _metaLine(
-                                  'Pay by',
-                                  AppDateFormatter.formatDate(invoice.dueDate!),
-                                  palette,
-                                  color: invoice.isOverdue
-                                      ? palette.absent
-                                      : null,
-                                ),
-                              if (invoice.jobCardId != null)
-                                _metaLine(
-                                  'Job card',
-                                  provider
-                                          .getJobCardById(invoice.jobCardId!)
-                                          ?.jobCardNumber ??
-                                      '—',
+                                  'Date',
+                                  AppDateFormatter.formatDate(
+                                    invoice.invoiceDate,
+                                  ),
                                   palette,
                                 ),
-                            ],
+                                // Settled bills don't need a pay-by date.
+                                if (invoice.dueDate != null &&
+                                    invoice.balanceDue > 0)
+                                  _metaLine(
+                                    'Pay by',
+                                    AppDateFormatter.formatDate(
+                                      invoice.dueDate!,
+                                    ),
+                                    palette,
+                                    color: invoice.isOverdue
+                                        ? palette.absent
+                                        : null,
+                                  ),
+                                if (invoice.jobCardId != null)
+                                  _metaLine(
+                                    'Job card',
+                                    provider
+                                            .getJobCardById(invoice.jobCardId!)
+                                            ?.jobCardNumber ??
+                                        '—',
+                                    palette,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -289,7 +281,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                               ),
                             ),
                             Text(
-                              customer?.phone ?? '',
+                              formatPhone(customer?.phone ?? ''),
                               style: AppFonts.body(
                                 fontSize: AppText.caption,
                                 color: palette.textSecondary,
@@ -348,7 +340,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                               ),
                             ),
                             Text(
-                              '${invoice.kmReading} km',
+                              '${groupDigits(invoice.kmReading)} km',
                               style: AppFonts.body(
                                 fontSize: AppText.label,
                                 color: palette.textSecondary,
@@ -509,7 +501,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                   const SizedBox(height: 4),
                   if (invoice.discountAmount > 0) ...[
                     _buildSummaryRow(
-                      'Discount Applied:',
+                      'Discount applied',
                       '- ${CurrencyFormatter.formatBill(invoice.discountAmount)}',
                       color: palette.paid,
                     ),
@@ -517,7 +509,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                   ],
                   for (final line in gstLines(invoice.taxBreakdown)) ...[
                     _buildSummaryRow(
-                      '${line.key}:',
+                      line.key,
                       CurrencyFormatter.formatBill(line.value),
                     ),
                     const SizedBox(height: 4),
@@ -608,16 +600,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       ),
                     ],
                   ),
-                  if (invoice.dueDate != null) ...[
-                    const SizedBox(height: 4),
-                    // Overdue bills flag the due date in the pending color so
-                    // the lateness reads at a glance on the printed slip too.
-                    _buildSummaryRow(
-                      'Due Date:',
-                      AppDateFormatter.formatDate(invoice.dueDate!),
-                      color: invoice.isOverdue ? palette.pending : null,
-                    ),
-                  ],
+                  // The due date is the "Pay by" line in the header.
                   const SizedBox(height: 16),
 
                   // Pay by UPI: only while something is owed and the garage
@@ -674,7 +657,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                   // Payment Logs if any
                   if (invoice.payments.isNotEmpty) ...[
                     Text(
-                      'Payment History',
+                      'Payment history',
                       style: AppFonts.body(
                         fontSize: AppText.caption,
                         fontWeight: FontWeight.w700,
@@ -777,7 +760,53 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+
+            // Send the bill the way garages actually do: straight to the
+            // customer's WhatsApp, or any app through the share sheet.
+            if (invoice.status != InvoiceStatus.cancelled) ...[
+              Row(
+                children: [
+                  if (customer != null && customer.phone.trim().isNotEmpty) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => ContactActions.whatsapp(
+                          context,
+                          customer.phone,
+                          message: _shareText(
+                            invoice,
+                            customer,
+                            vehicle,
+                            profile,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          foregroundColor: const Color(0xFF1DA851),
+                          side: const BorderSide(color: Color(0xFF25D366)),
+                        ),
+                        icon: const Icon(Icons.chat_rounded, size: 18),
+                        label: const Text('WhatsApp'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _sharing
+                          ? null
+                          : () => _share(invoice, customer, vehicle, profile),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      icon: const Icon(Icons.ios_share_rounded, size: 18),
+                      label: const Text('Share'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // Bottom Action: cancelled invoices branch first — their balance
             // is zeroed by design, so the paid/settled banner below would
@@ -832,7 +861,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                   },
                   icon: const Icon(Icons.payments_rounded),
                   label: Text(
-                    'Record Payment (${CurrencyFormatter.formatBill(invoice.balanceDue)} Due)',
+                    'Record payment · ${CurrencyFormatter.formatBill(invoice.balanceDue)} due',
                   ),
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -861,7 +890,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        'Bill Settled & Paid in Full',
+                        'Paid in full',
                         textAlign: TextAlign.center,
                         style: AppFonts.body(
                           fontSize: AppText.title,
@@ -879,6 +908,42 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
         ),
       ),
     );
+  }
+
+  String _shareText(
+    Invoice invoice,
+    Customer? customer,
+    Vehicle? vehicle,
+    GarageProfile profile,
+  ) => [
+    '${profile.name} — ${profile.gstin.trim().isEmpty ? 'Bill' : 'Tax Invoice'} ${invoice.invoiceNumber}',
+    'Customer: ${customer?.name ?? '-'}',
+    if (vehicle != null) 'Vehicle: ${vehicle.registrationNumber}',
+    'Total: ${CurrencyFormatter.formatBill(invoice.grandTotal)}',
+    if (invoice.balanceDue > 0) ...[
+      'Balance due: ${CurrencyFormatter.formatBill(invoice.balanceDue)}',
+      if (invoice.dueDate != null)
+        'Pay by: ${AppDateFormatter.formatDate(invoice.dueDate!)}',
+    ] else
+      'Paid in full — thank you!',
+  ].join('\n');
+
+  Future<void> _share(
+    Invoice invoice,
+    Customer? customer,
+    Vehicle? vehicle,
+    GarageProfile profile,
+  ) async {
+    setState(() => _sharing = true);
+    try {
+      await ContactActions.shareText(
+        context,
+        title: 'Bill ${invoice.invoiceNumber}',
+        text: _shareText(invoice, customer, vehicle, profile),
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 
   void _confirmCancelInvoice(

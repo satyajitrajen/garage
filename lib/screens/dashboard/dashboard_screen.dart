@@ -2,21 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/customer.dart';
-import '../../models/job_card.dart';
-import '../../models/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/garage_provider.dart';
-import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/currency_formatter.dart';
-import '../../utils/date_formatter.dart';
 import '../../utils/error_message.dart';
 import '../../widgets/book_service_card.dart';
 import '../../widgets/premium_widgets.dart';
-import '../../widgets/status_badge.dart';
+import '../../widgets/job_list_card.dart';
 import '../../widgets/subscription_banner.dart';
 import '../customers/customer_detail_screen.dart';
 import '../customers/customers_list_screen.dart';
@@ -98,6 +93,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 initial: avatarInitial,
                 notificationCount: provider.activeJobCards.length.clamp(0, 9),
                 onAvatar: () => _push(const MoreMenuScreen()),
+                trailing: const SubscriptionBanner.pill(),
               ),
               const SizedBox(height: 2),
               PremiumWelcomeHero(userName: userName),
@@ -248,7 +244,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Column(
       children: [
         for (final jc in jobs.take(5)) ...[
-          _WorkshopJobCard(
+          JobListCard(
             job: jc,
             vehicle: provider.getVehicleById(jc.vehicleId),
             customer: provider.getCustomerById(jc.customerId),
@@ -273,7 +269,7 @@ class _MoneyToday extends StatelessWidget {
       children: [
         PremiumStatTile(
           label: 'Collected today',
-          value: CurrencyFormatter.format(provider.todayCollection),
+          value: CurrencyFormatter.formatExact(provider.todayCollection),
           icon: Icons.payments_outlined,
           iconColor: palette.paid,
           iconBg: palette.paid.withValues(alpha: 0.12),
@@ -281,15 +277,15 @@ class _MoneyToday extends StatelessWidget {
         const SizedBox(width: 8),
         PremiumStatTile(
           label: 'Spent today',
-          value: CurrencyFormatter.format(provider.todayExpenses),
+          value: CurrencyFormatter.formatExact(provider.todayExpenses),
           icon: Icons.shopping_cart_outlined,
           iconColor: palette.primary,
           iconBg: palette.primary.withValues(alpha: 0.10),
         ),
         const SizedBox(width: 8),
         PremiumStatTile(
-          label: 'Due from customers',
-          value: CurrencyFormatter.format(due),
+          label: 'Due',
+          value: CurrencyFormatter.formatExact(due),
           icon: Icons.groups_outlined,
           iconColor: palette.pending,
           iconBg: palette.pending.withValues(alpha: 0.12),
@@ -356,122 +352,6 @@ class _SectionTitle extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _WorkshopJobCard extends StatelessWidget {
-  const _WorkshopJobCard({
-    required this.job,
-    required this.vehicle,
-    required this.customer,
-    required this.onTap,
-  });
-
-  final JobCard job;
-  final Vehicle? vehicle;
-  final Customer? customer;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final late = job.promisedDeliveryDate.isBefore(DateTime.now());
-    final dueLabel = late
-        ? 'Late · ${AppDateFormatter.formatTime(job.promisedDeliveryDate)}'
-        : 'Due ${AppDateFormatter.formatRelative(job.promisedDeliveryDate)}';
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          decoration: BoxDecoration(
-            color: palette.card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: palette.border),
-            boxShadow: AppDimens.cardShadow(palette.textPrimary),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: palette.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.directions_car_filled_rounded,
-                  color: palette.primary,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      vehicle?.registrationNumber ?? job.jobCardNumber,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppFonts.body(
-                        fontSize: AppText.body,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        vehicle?.displayName,
-                        customer?.name,
-                      ].whereType<String>().join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppFonts.body(
-                        fontSize: AppText.label,
-                        color: palette.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.schedule_rounded,
-                          size: 14,
-                          color: late ? palette.absent : palette.textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            dueLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppFonts.body(
-                              fontSize: AppText.label,
-                              color: late ? palette.absent : palette.textMuted,
-                              fontWeight: late
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              StatusBadge.fromJobStatus(job.status),
-            ],
-          ),
-        ),
       ),
     );
   }

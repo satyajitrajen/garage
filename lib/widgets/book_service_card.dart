@@ -1,3 +1,5 @@
+import '../providers/garage_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 
@@ -28,33 +30,51 @@ enum _ServiceType { quickBill, newJob }
 class _BookServiceCardState extends State<BookServiceCard> {
   Customer? _customer;
   Vehicle? _vehicle;
-  _ServiceType _type = _ServiceType.quickBill;
-
-  bool get _canStart {
-    if (_type == _ServiceType.quickBill) return true;
+  bool _canStart(_ServiceType type) {
+    if (type == _ServiceType.quickBill) return true;
     return _customer != null && _vehicle != null;
   }
 
+  /// Picks a customer, then moves straight on to the vehicle: a customer
+  /// with one vehicle gets it auto-selected, otherwise the vehicle picker
+  /// opens next (so tapping "Vehicle" first doesn't look like it opened the
+  /// wrong screen).
   Future<void> _selectCustomer() async {
     final picked = await Navigator.push<Customer>(
       context,
       MaterialPageRoute(
-        builder: (_) => const CustomersListScreen(isSelectionMode: true),
+        builder: (_) => const CustomersListScreen(
+          isSelectionMode: true,
+          returnCustomer: true,
+        ),
       ),
     );
     if (picked == null || !mounted) return;
+    final vehicles = context.read<GarageProvider>().getVehiclesForCustomer(
+      picked.id,
+    );
     setState(() {
       _customer = picked;
-      _vehicle = null;
+      _vehicle = vehicles.length == 1 ? vehicles.first : null;
     });
+    if (vehicles.length > 1) await _pickVehicle(picked);
   }
 
   Future<void> _selectVehicle() async {
     final customer = _customer;
     if (customer == null) {
-      _selectCustomer();
+      showAppSnackBar(
+        context,
+        'Choose the customer first, then their vehicle',
+        type: SnackBarType.info,
+      );
+      await _selectCustomer();
       return;
     }
+    await _pickVehicle(customer);
+  }
+
+  Future<void> _pickVehicle(Customer customer) async {
     final picked = await Navigator.push<Vehicle>(
       context,
       MaterialPageRoute(
@@ -69,8 +89,8 @@ class _BookServiceCardState extends State<BookServiceCard> {
     }
   }
 
-  void _start() {
-    if (!_canStart) {
+  void _start(_ServiceType type) {
+    if (!_canStart(type)) {
       showAppSnackBar(
         context,
         'Select a customer and vehicle first',
@@ -80,7 +100,7 @@ class _BookServiceCardState extends State<BookServiceCard> {
     }
     final customer = _customer;
     final vehicle = _vehicle;
-    if (_type == _ServiceType.quickBill) {
+    if (type == _ServiceType.quickBill) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -160,65 +180,11 @@ class _BookServiceCardState extends State<BookServiceCard> {
     );
   }
 
-  Widget _chip(
-    _ServiceType type,
-    String label,
-    IconData icon,
-    AppPalette palette,
-  ) {
-    final selected = _type == type;
-    // A mode choice, not an action: tinted + outlined when selected so only
-    // the CTA below reads as the solid red button.
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: InkWell(
-        onTap: () => setState(() => _type = type),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          height: 44,
-          decoration: BoxDecoration(
-            color: selected
-                ? palette.primary.withValues(alpha: 0.08)
-                : palette.cardAlt,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? palette.primary : Colors.transparent,
-              width: 1.5,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                selected ? Icons.radio_button_checked : icon,
-                size: 18,
-                color: selected ? palette.primary : palette.textSecondary,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: AppFonts.body(
-                  fontSize: AppText.body,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? palette.primary : palette.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final customer = _customer;
     final vehicle = _vehicle;
-    final ctaLabel = _type == _ServiceType.quickBill
-        ? 'Start bill'
-        : 'Create job';
 
     return PermissionGate(
       permission: Permissions.jobcardsManage,
@@ -265,7 +231,7 @@ class _BookServiceCardState extends State<BookServiceCard> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Pick a customer and vehicle, then bill or open a job.',
+                          'Pick the customer and vehicle, or start a quick bill straight away.',
                           style: AppFonts.body(
                             fontSize: AppText.label,
                             color: palette.textSecondary,
@@ -290,77 +256,60 @@ class _BookServiceCardState extends State<BookServiceCard> {
               _pickerRow(
                 icon: Icons.directions_car_outlined,
                 label: 'Vehicle',
-                value: vehicle?.registrationNumber ?? 'Select vehicle',
+                value:
+                    vehicle?.registrationNumber ??
+                    (customer == null
+                        ? 'Choose a customer first'
+                        : 'Select vehicle'),
                 placeholder: vehicle == null,
                 onTap: _selectVehicle,
                 palette: palette,
               ),
               const SizedBox(height: 14),
+              // Two direct actions instead of a mode toggle + Start button.
               Row(
                 children: [
                   Expanded(
-                    child: _chip(
-                      _ServiceType.quickBill,
-                      'Quick bill',
-                      Icons.receipt_long_outlined,
-                      palette,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _start(_ServiceType.quickBill),
+                      icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                      label: const Text('Quick bill'),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(0, 50),
+                        backgroundColor: palette.primary,
+                        foregroundColor: palette.onPrimary,
+                        elevation: 0,
+                        textStyle: AppFonts.body(
+                          fontSize: AppText.body,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _chip(
-                      _ServiceType.newJob,
-                      'New job',
-                      Icons.event_note_outlined,
-                      palette,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _start(_ServiceType.newJob),
+                      icon: const Icon(Icons.assignment_outlined, size: 18),
+                      label: const Text('New job'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 50),
+                        foregroundColor: palette.primary,
+                        side: BorderSide(color: palette.primary, width: 1.4),
+                        textStyle: AppFonts.body(
+                          fontSize: AppText.body,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _start,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: palette.primary,
-                    foregroundColor: palette.onPrimary,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 22,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: const Icon(
-                          Icons.play_arrow_rounded,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        ctaLabel,
-                        style: AppFonts.body(
-                          fontSize: AppText.body,
-                          fontWeight: FontWeight.w800,
-                          color: palette.onPrimary,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ],
           ),

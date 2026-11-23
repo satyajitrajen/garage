@@ -7,7 +7,9 @@ import '../../models/vehicle.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
+import '../../models/invoice.dart';
 import '../../utils/app_snack_bar.dart';
+import '../../utils/contact_actions.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/quantity_formatter.dart';
 import '../../utils/date_formatter.dart';
@@ -16,6 +18,7 @@ import '../invoices/invoice_preview_screen.dart';
 import 'create_job_card_screen.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
+import '../../utils/grouped_number.dart';
 
 class JobCardDetailScreen extends StatefulWidget {
   final String jobCardId;
@@ -54,12 +57,27 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
 
   Future<void> _removeItem(JobCard jobCard, MaintenanceItem item) async {
     final provider = Provider.of<GarageProvider>(context, listen: false);
-    await provider.removeItemFromJobCard(jobCard.id, item.id);
+    try {
+      await provider.removeItemFromJobCard(jobCard.id, item.id);
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+      return;
+    }
     if (!mounted) return;
     showAppSnackBar(
       context,
-      'Removed "${item.name}" from this job card',
-      type: SnackBarType.success,
+      'Removed "${item.name}"',
+      actionLabel: 'Undo',
+      onAction: () async {
+        try {
+          await provider.addOrUpdateItemInJobCard(jobCard.id, item);
+        } catch (e) {
+          if (mounted) {
+            showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+          }
+        }
+      },
     );
   }
 
@@ -127,6 +145,14 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
     JobStatus.inProgress,
     JobStatus.readyForDelivery,
     JobStatus.delivered,
+  ];
+
+  static const _stageLabels = [
+    'Received',
+    'Inspection',
+    'Work',
+    'Ready',
+    'Delivered',
   ];
 
   /// The single forward action for the current status, or null when the
@@ -230,28 +256,55 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  status == JobStatus.waitingParts
-                      ? 'Step ${stageIndex + 1} of ${_stages.length} · paused, waiting for parts'
-                      : 'Step ${stageIndex + 1} of ${_stages.length}',
-                  style: AppFonts.body(
-                    fontSize: AppText.label,
-                    color: status == JobStatus.waitingParts
-                        ? palette.pending
-                        : palette.textMuted,
-                  ),
+                // Name each stage under its segment so "where is this job"
+                // reads at a glance.
+                Row(
+                  children: [
+                    for (var i = 0; i < _stages.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          _stageLabels[i],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: AppFonts.body(
+                            fontSize: AppText.micro + 1,
+                            fontWeight: i == stageIndex
+                                ? FontWeight.w800
+                                : FontWeight.w500,
+                            color: i == stageIndex
+                                ? palette.primary
+                                : i < stageIndex
+                                ? palette.textSecondary
+                                : palette.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-              if (next != null) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _changeStatus(jobCard, next.$2),
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                    label: Text(next.$1),
+                if (status == JobStatus.waitingParts) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Paused — waiting for parts',
+                    style: AppFonts.body(
+                      fontSize: AppText.label,
+                      fontWeight: FontWeight.w600,
+                      color: palette.pending,
+                    ),
                   ),
-                ),
+                ],
+                if (next != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Next: ${next.$1}',
+                    style: AppFonts.body(
+                      fontSize: AppText.label,
+                      color: palette.textMuted,
+                    ),
+                  ),
+                ],
               ],
             ],
           ),
@@ -340,16 +393,25 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
         ),
         actions: [
           if (_isJobActive(jobCard))
-            IconButton(
-              tooltip: 'Edit job card',
+            // Labelled, so it isn't confused with "Edit items" below:
+            // this edits the job's details (complaints, km, promise date).
+            TextButton(
               // Same lock as the list-level item controls: once the job is
               // billed, the editor must not be able to rewrite its items.
               onPressed: () =>
                   _editJobCard(jobCard, itemsLocked: existingInvoice != null),
-              icon: const Icon(Icons.edit_rounded),
+              child: const Text('Edit details'),
             ),
           const SizedBox(width: 4),
         ],
+      ),
+      // The next step and billing sit in a pinned bar, so the main action is
+      // always on screen instead of below the fold.
+      bottomNavigationBar: _buildActionBar(
+        jobCard,
+        existingInvoice,
+        itemsLocked,
+        palette,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -399,19 +461,58 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                             style: AppFonts.body(
                               fontSize: AppText.label,
                               fontWeight: FontWeight.w600,
-                              color: palette.primary,
+                              color: palette.textSecondary,
                             ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '${vehicle?.displayName ?? ""} • ${customer?.name ?? ""}',
-                      style: AppFonts.body(
-                        fontSize: AppText.subtitle,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${vehicle?.displayName ?? ""} • ${customer?.name ?? ""}',
+                            style: AppFonts.body(
+                              fontSize: AppText.subtitle,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (customer != null &&
+                            customer.phone.trim().isNotEmpty) ...[
+                          IconButton.filledTonal(
+                            tooltip: 'Call ${customer.name}',
+                            onPressed: () =>
+                                ContactActions.call(context, customer.phone),
+                            icon: const Icon(Icons.call_rounded, size: 20),
+                            style: IconButton.styleFrom(
+                              foregroundColor: palette.paid,
+                              backgroundColor: palette.paid.withValues(
+                                alpha: 0.12,
+                              ),
+                            ),
+                          ),
+                          IconButton.filledTonal(
+                            tooltip: 'WhatsApp ${customer.name}',
+                            onPressed: () => ContactActions.whatsapp(
+                              context,
+                              customer.phone,
+                              message: ContactActions.greeting(
+                                customerName: customer.name,
+                                garageName: provider.profile.name,
+                              ),
+                            ),
+                            icon: const Icon(Icons.chat_rounded, size: 20),
+                            style: IconButton.styleFrom(
+                              foregroundColor: const Color(0xFF1DA851),
+                              backgroundColor: const Color(
+                                0xFF25D366,
+                              ).withValues(alpha: 0.14),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 12),
                     const Divider(),
@@ -422,7 +523,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         Flexible(
                           child: _buildInfoColumn(
                             'Odometer',
-                            '${jobCard.kmReading} KM',
+                            '${groupDigits(jobCard.kmReading)} km',
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -590,10 +691,13 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
               Container(
                 clipBehavior: Clip.antiAlias,
                 // Background lives on the tile (not the box) so its ink
-                // ripple stays visible.
+                // ripple stays visible. Same radius/border/shadow as the
+                // other cards on this screen.
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppDimens.radiusTile),
+                  color: palette.card,
+                  borderRadius: BorderRadius.circular(AppDimens.radiusCard),
                   border: Border.all(color: palette.border),
+                  boxShadow: AppDimens.cardShadow(palette.textPrimary),
                 ),
                 child: Theme(
                   data: Theme.of(
@@ -611,9 +715,10 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    trailing: Text(
+                    // Count + chevron, so it reads as tappable.
+                    subtitle: Text(
                       '${jobCard.inspectionChecklist.values.where((v) => v).length} of '
-                      '${jobCard.inspectionChecklist.length} checked',
+                      '${jobCard.inspectionChecklist.length} checked · tap to view',
                       style: AppFonts.body(
                         fontSize: AppText.label,
                         color: palette.textSecondary,
@@ -688,6 +793,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
               ),
             ],
 
+            const SizedBox(height: 16),
             // Work Items & Spare Parts Table
             Container(
               padding: const EdgeInsets.all(16),
@@ -732,7 +838,7 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                     const SizedBox(height: 12),
                     Center(
                       child: Text(
-                        'No parts or labour yet. Tap Edit items to add them.',
+                        'No parts or labour yet.',
                         style: AppFonts.body(
                           color: palette.textMuted,
                           fontSize: AppText.caption,
@@ -740,16 +846,39 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         textAlign: TextAlign.center,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    if (_isJobActive(jobCard) && !itemsLocked) ...[
+                      const SizedBox(height: 10),
+                      Center(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _editWorkItems(jobCard),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                          ),
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('Add part or labour'),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
                   ] else ...[
                     const Divider(),
+                    if (_isJobActive(jobCard) && !itemsLocked)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          'Swipe an item left to remove it',
+                          style: AppFonts.body(
+                            fontSize: AppText.label,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ),
                     ...jobCard.items.map((item) {
-                      return Padding(
+                      final row = Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: [
                             Expanded(
-                              flex: 3,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -773,35 +902,38 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                                 ],
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Text(
-                              CurrencyFormatter.format(item.taxableAmount),
-                              style: AppFonts.body(
+                              CurrencyFormatter.formatExact(item.taxableAmount),
+                              style: AppFonts.figure(
                                 fontSize: AppText.body,
                                 fontWeight: FontWeight.w700,
                                 color: palette.textPrimary,
                               ),
                             ),
-                            if (_isJobActive(jobCard)) ...[
-                              const SizedBox(width: 4),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                tooltip: itemsLocked
-                                    ? 'Locked — already billed'
-                                    : 'Remove item',
-                                onPressed: itemsLocked
-                                    ? null
-                                    : () => _removeItem(jobCard, item),
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 20,
-                                  color: itemsLocked
-                                      ? palette.textMuted
-                                      : palette.pending,
-                                ),
-                              ),
-                            ],
                           ],
                         ),
+                      );
+                      if (!_isJobActive(jobCard) || itemsLocked) return row;
+                      // Swipe-to-remove with Undo replaces the bin icon that
+                      // sat right next to the price.
+                      return Dismissible(
+                        key: ValueKey('item-${item.id}'),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 16),
+                          decoration: BoxDecoration(
+                            color: palette.absent.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            color: palette.absent,
+                          ),
+                        ),
+                        onDismissed: (_) => _removeItem(jobCard, item),
+                        child: row,
                       );
                     }),
                     const Divider(),
@@ -905,64 +1037,91 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
               ),
             ),
             const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
 
-            // Primary Action: View or Convert to Invoice
-            if (existingInvoice != null)
-              SizedBox(
-                width: double.infinity,
+  Widget _buildActionBar(
+    JobCard jobCard,
+    Invoice? existingInvoice,
+    bool itemsLocked,
+    AppPalette palette,
+  ) {
+    final next = _nextStep(jobCard.status);
+    final active = _isJobActive(jobCard);
+    final noItems = jobCard.items.isEmpty;
+
+    // Primary: view the bill once it exists; otherwise add items while
+    // there is nothing to bill, then create the bill.
+    final (String, IconData, VoidCallback?) primary = existingInvoice != null
+        ? (
+            'View bill',
+            Icons.receipt_rounded,
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    InvoicePreviewScreen(invoiceId: existingInvoice.id),
+              ),
+            ),
+          )
+        : noItems && active && !itemsLocked
+        ? ('Add items', Icons.add_rounded, () => _editWorkItems(jobCard))
+        : (
+            'Create bill',
+            Icons.receipt_long_rounded,
+            noItems ? null : () => _generateInvoice(jobCard),
+          );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.card,
+        border: Border(top: BorderSide(color: palette.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+          child: Row(
+            children: [
+              if (next != null) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _changeStatus(jobCard, next.$2),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 50),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: Text(
+                      next.$1,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            InvoicePreviewScreen(invoiceId: existingInvoice.id),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.receipt_rounded),
-                  label: Text('View Bill #${existingInvoice.invoiceNumber}'),
+                  onPressed: primary.$3,
+                  icon: Icon(primary.$2, size: 18),
+                  label: Text(
+                    primary.$1,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    minimumSize: const Size(0, 50),
                     backgroundColor: palette.primary,
                     foregroundColor: palette.onPrimary,
                   ),
                 ),
-              )
-            else ...[
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  // Disabled until there is something to bill.
-                  onPressed: jobCard.items.isEmpty
-                      ? null
-                      : () => _generateInvoice(jobCard),
-                  icon: const Icon(Icons.receipt_long_rounded),
-                  label: const Text('Create Bill'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: palette.paid,
-                    foregroundColor: palette.onPrimary,
-                  ),
-                ),
               ),
-              if (jobCard.items.isEmpty) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: Text(
-                    'Add parts or labour to create a bill.',
-                    textAlign: TextAlign.center,
-                    style: AppFonts.body(
-                      fontSize: AppText.caption,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                ),
-              ],
             ],
-            const SizedBox(height: 80),
-          ],
+          ),
         ),
       ),
     );

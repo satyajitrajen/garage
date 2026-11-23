@@ -19,6 +19,7 @@ import 'job_card_detail_screen.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
 import '../../utils/grouped_number.dart';
+import '../../widgets/flow_stepper.dart';
 
 class CreateJobCardScreen extends StatefulWidget {
   /// Customer/vehicle a NEW job card is created for. The screen shows them as
@@ -35,12 +36,17 @@ class CreateJobCardScreen extends StatefulWidget {
   /// items instead of the editor's selection.
   final bool itemsLocked;
 
+  /// Set when this screen is the last step of a multi-screen flow (e.g. new
+  /// customer → job card): shows a stepper with this screen as the last step.
+  final List<FlowStep>? flowSteps;
+
   const CreateJobCardScreen({
     super.key,
     this.customer,
     this.vehicle,
     this.existing,
     this.itemsLocked = false,
+    this.flowSteps,
     // Debug-only guard: a NEW job card always needs a customer AND vehicle —
     // the read-only summary banner and the save path both rely on them.
   }) : assert(existing != null || (customer != null && vehicle != null));
@@ -310,6 +316,12 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
           _isEditing ? 'Edit job' : 'New job',
           style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
+        bottom: widget.flowSteps == null
+            ? null
+            : flowStepperBar(
+                steps: widget.flowSteps!,
+                current: widget.flowSteps!.length - 1,
+              ),
       ),
       body: Form(
         key: _formKey,

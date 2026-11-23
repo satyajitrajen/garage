@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/flow_stepper.dart';
 
 import '../../data/api/api_exception.dart';
 import '../../providers/auth_provider.dart';
@@ -54,7 +55,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Reset password')),
+      appBar: AppBar(
+        title: const Text('Reset password'),
+        bottom: flowStepperBar(steps: resetSteps, current: 0),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

@@ -45,7 +45,10 @@ class ContactActions {
     String phone, {
     String message = '',
   }) async {
-    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    var digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    // wa.me needs the country code; a bare 10-digit Indian mobile would
+    // open the wrong chat (or none).
+    if (digits.length == 10) digits = '91$digits';
     if (digits.isEmpty) {
       _showLaunchError(context);
       return false;

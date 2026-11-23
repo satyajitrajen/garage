@@ -366,7 +366,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '${groupDigits(vehicle.currentKm)} KM',
+                                    '${groupDigits(vehicle.currentKm)} km',
                                     style: AppFonts.body(
                                       fontSize: AppText.caption,
                                       fontWeight: FontWeight.w500,

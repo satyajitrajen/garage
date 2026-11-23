@@ -364,7 +364,7 @@ final _scenarios = <_Scenario>[
   _Scenario('Dashboard', (_) => const DashboardScreen()),
   _Scenario('Main navigation', (_) => const MainNavigationScreen(),
     exercise: (tester, _) async {
-      for (final label in ['Jobs', 'Customers', 'Bills', 'Profile', 'Home']) {
+      for (final label in ['Jobs', 'Customers', 'Bills', 'More', 'Home']) {
         await _tap(tester, find.text(label));
         await _sweepVerticalContent(tester);
       }

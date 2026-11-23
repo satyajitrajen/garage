@@ -260,6 +260,11 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                     onPressed: _openAddItems,
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: const Text('Add Items'),
+                    // Finite min width: the theme's full-width minimumSize
+                    // breaks layout inside a Row.
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
                   ),
                 ],
               ),

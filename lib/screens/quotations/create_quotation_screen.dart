@@ -19,6 +19,7 @@ import 'quotation_detail_screen.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
 import '../../utils/grouped_number.dart';
+import '../../widgets/flow_stepper.dart';
 
 class CreateQuotationScreen extends StatefulWidget {
   final Customer customer;
@@ -28,10 +29,15 @@ class CreateQuotationScreen extends StatefulWidget {
   /// quotation and saving updates it (number, status and timestamps kept).
   final Quotation? existing;
 
+  /// Set when this screen is the last step of a multi-screen flow (e.g. new
+  /// customer → job card): shows a stepper with this screen as the last step.
+  final List<FlowStep>? flowSteps;
+
   const CreateQuotationScreen({
     super.key,
     required this.customer,
     required this.vehicle,
+    this.flowSteps,
     this.existing,
   });
 
@@ -276,6 +282,12 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
           _isEditing ? 'Edit Estimate' : 'New Estimate',
           style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
+        bottom: widget.flowSteps == null
+            ? null
+            : flowStepperBar(
+                steps: widget.flowSteps!,
+                current: widget.flowSteps!.length - 1,
+              ),
       ),
       body: Form(
         key: _formKey,
@@ -354,6 +366,11 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                     onPressed: _openAddItems,
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: const Text('Add Items'),
+                    // Finite min width: the theme's full-width minimumSize
+                    // breaks layout inside a Row.
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
                   ),
                 ],
               ),

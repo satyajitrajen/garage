@@ -24,6 +24,7 @@ import '../../widgets/gradient_button.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
 import '../../utils/grouped_number.dart';
+import '../../widgets/flow_stepper.dart';
 
 class QuickServiceWizard extends StatefulWidget {
   final Customer? initialCustomer;
@@ -236,82 +237,20 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
         ),
         body: Column(
           children: [
-            // Step Progress Indicator
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: context.palette.cardAlt,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildStepIndicator(0, 'Customer', Icons.person_rounded),
-                  _buildStepLine(0),
-                  _buildStepIndicator(
-                    1,
-                    'Vehicle',
-                    Icons.directions_car_rounded,
-                  ),
-                  _buildStepLine(1),
-                  _buildStepIndicator(2, 'Items', Icons.build_rounded),
-                  _buildStepLine(2),
-                  _buildStepIndicator(3, 'Bill / Pay', Icons.payments_rounded),
-                ],
-              ),
+            FlowStepper(
+              current: _currentStep,
+              steps: const [
+                FlowStep('Customer', Icons.person_rounded),
+                FlowStep('Vehicle', Icons.directions_car_rounded),
+                FlowStep('Items', Icons.build_rounded),
+                FlowStep('Bill / Pay', Icons.payments_rounded),
+              ],
             ),
 
             // Step Body
             Expanded(child: _buildCurrentStepView(provider)),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildStepIndicator(int stepIndex, String title, IconData icon) {
-    final palette = context.palette;
-    final isActive = _currentStep >= stepIndex;
-    final isCurrent = _currentStep == stepIndex;
-
-    // Flexible + one-line label: four steps fit narrow phones and large text.
-    return Flexible(
-      flex: 2,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircleAvatar(
-            radius: 16,
-            // Filled with a palette slot in both states, so the foreground
-            // follows onPrimary (white in light, dark navy in dark mode).
-            backgroundColor: isActive ? palette.primary : palette.textMuted,
-            child: Icon(
-              isCurrent ? icon : (isActive ? Icons.check_rounded : icon),
-              size: 16,
-              color: palette.onPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            style: AppFonts.body(
-              fontSize: AppText.label,
-              fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-              color: isActive ? palette.primary : palette.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStepLine(int stepIndex) {
-    final isActive = _currentStep > stepIndex;
-    return Expanded(
-      child: Container(
-        height: 2,
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-        color: isActive ? context.palette.primary : context.palette.textMuted,
       ),
     );
   }
@@ -533,7 +472,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                     ),
                   ),
                   subtitle: Text(
-                    '${v.displayName} • ${v.currentKm} KM • ${v.fuelType.displayName}',
+                    '${v.displayName} • ${groupDigits(v.currentKm)} km • ${v.fuelType.displayName}',
                   ),
                   trailing: Icon(
                     Icons.arrow_forward_ios_rounded,

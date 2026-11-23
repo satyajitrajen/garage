@@ -37,6 +37,7 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
     QuotationStatus.approved,
     QuotationStatus.converted,
     QuotationStatus.draft,
+    QuotationStatus.rejected,
   ];
 
   @override
@@ -100,16 +101,28 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
             controller: _tabController,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
+            // Same type scale and counts as the Jobs and Bills tabs.
             labelStyle: AppFonts.body(
-              fontWeight: FontWeight.w600,
-              fontSize: AppText.body,
+              fontWeight: FontWeight.w700,
+              fontSize: AppText.caption,
             ),
-            tabs: const [
-              Tab(text: 'All Estimates'),
-              Tab(text: 'Sent'),
-              Tab(text: 'Approved'),
-              Tab(text: 'Converted'),
-              Tab(text: 'Drafts'),
+            unselectedLabelStyle: AppFonts.body(
+              fontWeight: FontWeight.w500,
+              fontSize: AppText.caption,
+            ),
+            tabs: [
+              for (final (label, status) in [
+                ('All', null),
+                ('Sent', QuotationStatus.sent),
+                ('Approved', QuotationStatus.approved),
+                ('Converted', QuotationStatus.converted),
+                ('Drafts', QuotationStatus.draft),
+                ('Rejected', QuotationStatus.rejected),
+              ])
+                Tab(
+                  text:
+                      '$label (${provider.quotations.where((q) => status == null || q.status == status).length})',
+                ),
             ],
           ),
           Expanded(
@@ -157,7 +170,11 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
         description: filter != null
             ? 'No estimates with status "${filter.displayName}".'
             : 'No estimates created yet. Create an estimate for your customers.',
-        buttonText: 'Create Estimate',
+        // Only offered when there are none at all, not on an empty status
+        // tab or search (the FAB still creates one).
+        buttonText: filter == null && _searchQuery.trim().isEmpty
+            ? 'Create Estimate'
+            : null,
         onButtonPressed: _createNewQuotation,
       );
     }

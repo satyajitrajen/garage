@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/flow_stepper.dart';
 
 import '../../data/api/api_exception.dart';
 import '../../providers/auth_provider.dart';
@@ -87,7 +88,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Verify email')),
+      appBar: AppBar(
+        title: const Text('Verify email'),
+        bottom: flowStepperBar(steps: signupSteps, current: 1),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

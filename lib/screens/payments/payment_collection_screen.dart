@@ -3,6 +3,7 @@ import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../models/invoice.dart';
 import '../../models/payment.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
@@ -105,6 +106,9 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),
+        // Credit the person actually signed in; the settings default
+        // ("Cashier") is only a fallback for nameless accounts.
+        receivedBy: _receiverName(),
       );
     } catch (e) {
       if (!mounted) return;
@@ -276,6 +280,11 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
         );
       },
     );
+  }
+
+  String? _receiverName() {
+    final name = context.read<AuthProvider>().user?.name.trim() ?? '';
+    return name.isEmpty ? null : name;
   }
 
   @override

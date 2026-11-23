@@ -13,6 +13,7 @@ import '../quotations/create_quotation_screen.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
 import '../../utils/grouped_number.dart';
+import '../../widgets/flow_stepper.dart';
 
 class AddCustomerScreen extends StatefulWidget {
   final bool startJobImmediately;
@@ -274,6 +275,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
           builder: (_) => CreateJobCardScreen(
             customer: createdCustomer,
             vehicle: createdVehicle!,
+            flowSteps: newCustomerJobSteps,
           ),
         ),
       );
@@ -284,6 +286,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
           builder: (_) => CreateQuotationScreen(
             customer: createdCustomer,
             vehicle: createdVehicle!,
+            flowSteps: newCustomerEstimateSteps,
           ),
         ),
       );

@@ -70,7 +70,7 @@ class StatusBadge extends StatelessWidget {
       case JobStatus.inspection:
         return StatusBadge._themed(
           label: status.shortName,
-          paletteColor: (p) => p.accent,
+          paletteColor: (p) => p.inspection,
         );
       case JobStatus.inProgress:
         return StatusBadge._themed(

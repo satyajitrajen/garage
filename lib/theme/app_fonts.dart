@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// App typeface: Manrope for UI and display/headlines.
+/// App typefaces: Manrope for UI/body text, Poppins for display — screen
+/// titles, headlines, hero lines and big figures.
 class AppFonts {
   AppFonts._();
 
@@ -33,7 +34,7 @@ class AppFonts {
     double? height,
     double? letterSpacing,
     TextDecoration? decoration,
-  }) => GoogleFonts.manrope(
+  }) => GoogleFonts.poppins(
     fontSize: fontSize,
     fontWeight: fontWeight,
     fontStyle: fontStyle,
@@ -43,6 +44,21 @@ class AppFonts {
     decoration: decoration,
   );
 
+  /// Money and big numbers. Manrope, because Poppins draws ₹ with an odd
+  /// strike that reads like "ƶ".
+  static TextStyle figure({
+    double? fontSize,
+    FontWeight fontWeight = FontWeight.w800,
+    Color? color,
+    double? height,
+  }) => GoogleFonts.manrope(
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    color: color,
+    height: height,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+
   static String? get bodyFamily => GoogleFonts.manrope().fontFamily;
-  static String? get displayFamily => GoogleFonts.manrope().fontFamily;
+  static String? get displayFamily => GoogleFonts.poppins().fontFamily;
 }

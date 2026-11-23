@@ -632,6 +632,9 @@ class _PlanActionCard extends StatelessWidget {
             const SizedBox(width: 10),
             FilledButton(
               onPressed: onSubscribe,
+              // Finite min width: the theme's full-width minimumSize breaks
+              // layout inside a Row.
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
               child: const Text('Subscribe'),
             ),
           ],

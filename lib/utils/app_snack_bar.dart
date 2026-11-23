@@ -13,7 +13,10 @@ void showAppSnackBar(
   BuildContext context,
   String message, {
   SnackBarType type = SnackBarType.info,
+  String? actionLabel,
+  VoidCallback? onAction,
 }) {
+  final hasAction = actionLabel != null && onAction != null;
   final Color background = switch (type) {
     // Status colors from the palette; info is near-black — brand red is
     // reserved for actions (spec color-usage ratio).
@@ -26,21 +29,44 @@ void showAppSnackBar(
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: AppText.body,
-            fontWeight: FontWeight.w500,
-          ),
+        content: Row(
+          children: [
+            Icon(
+              switch (type) {
+                SnackBarType.success => Icons.check_circle_rounded,
+                SnackBarType.error => Icons.error_rounded,
+                SnackBarType.info => Icons.info_rounded,
+              },
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: AppText.body,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
         ),
         backgroundColor: background,
         behavior: SnackBarBehavior.floating,
         // Short-lived so it doesn't sit over a screen's bottom action button
         // (e.g. "Create Bill"); errors stay longer with a close button.
-        duration: type == SnackBarType.error
+        duration: type == SnackBarType.error || hasAction
             ? const Duration(seconds: 4)
             : const Duration(seconds: 2),
+        action: hasAction
+            ? SnackBarAction(
+                label: actionLabel,
+                textColor: Colors.white,
+                onPressed: onAction,
+              )
+            : null,
         showCloseIcon: type == SnackBarType.error,
         closeIconColor: Colors.white,
         dismissDirection: DismissDirection.horizontal,

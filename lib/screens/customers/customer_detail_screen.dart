@@ -9,6 +9,7 @@ import '../../providers/garage_provider.dart';
 import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/contact_actions.dart';
+import '../../utils/phone_format.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/date_formatter.dart';
 import '../../utils/error_message.dart';
@@ -19,6 +20,7 @@ import '../job_cards/job_card_detail_screen.dart';
 import '../job_cards/create_job_card_screen.dart';
 import '../invoices/invoice_preview_screen.dart';
 import '../../theme/app_text.dart';
+import '../../utils/grouped_number.dart';
 
 class CustomerDetailScreen extends StatefulWidget {
   final Customer customer;
@@ -252,28 +254,56 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  customer.name,
-                  style: AppFonts.body(
-                    fontSize: AppText.headline,
-                    fontWeight: FontWeight.w600,
-                    color: palette.textPrimary,
-                  ),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: palette.primary.withValues(alpha: 0.10),
+                      child: Text(
+                        customer.name.trim().isEmpty
+                            ? '?'
+                            : customer.name.trim()[0].toUpperCase(),
+                        style: AppFonts.body(
+                          fontSize: AppText.title,
+                          fontWeight: FontWeight.w700,
+                          color: palette.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            customer.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.body(
+                              fontSize: AppText.headline,
+                              fontWeight: FontWeight.w700,
+                              color: palette.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              formatPhone(customer.phone),
+                              if (customer.email != null) customer.email!,
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.body(
+                              fontSize: AppText.caption,
+                              color: palette.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  [
-                    customer.phone,
-                    if (customer.email != null) customer.email!,
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFonts.body(
-                    fontSize: AppText.caption,
-                    color: palette.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Row(
                   children: [
                     Expanded(
@@ -484,7 +514,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
               onPressed: _addVehicle,
               icon: const Icon(Icons.add_rounded, size: 16),
               label: const Text('Add Vehicle'),
+              // Finite min width: the theme's full-width minimumSize breaks
+              // layout inside a Row and blanked this whole tab.
               style: ElevatedButton.styleFrom(
+                minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 8,
@@ -550,7 +583,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                   Wrap(
                     children: [
                       Text(
-                        '${v.currentKm} km',
+                        '${groupDigits(v.currentKm)} km',
                         style: AppFonts.body(
                           fontSize: AppText.caption,
                           color: palette.textSecondary,

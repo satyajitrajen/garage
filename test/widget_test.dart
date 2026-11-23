@@ -13,21 +13,20 @@ void main() {
     expect(find.text('NT Garage & Body Shop'), findsWidgets);
 
     // Home leads with search and the BookServiceCard (single start-work entry).
-    expect(find.text('Search plate, phone or customer'), findsOneWidget);
+    expect(find.text('Search plate, phone or customer name'), findsOneWidget);
     expect(find.text('Quick bill'), findsOneWidget);
     expect(find.text('New job'), findsOneWidget);
-    expect(find.text('Start bill'), findsOneWidget);
     // Premium Home stacks hero + Start work above the fold; money tiles and
     // workshop sit below the default test viewport — scroll before asserting.
     await tester.scrollUntilVisible(
       find.text('Collected today'),
-      300,
+      100,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Collected today'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.textContaining('In the workshop'),
-      300,
+      100,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.textContaining('In the workshop'), findsOneWidget);

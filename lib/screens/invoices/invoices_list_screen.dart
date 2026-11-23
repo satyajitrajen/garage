@@ -11,6 +11,7 @@ import '../../utils/date_formatter.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/premium_widgets.dart';
+import '../../widgets/filter_chips_bar.dart';
 import '../../widgets/search_bar_widget.dart';
 import '../../widgets/status_badge.dart';
 import '../customers/customers_list_screen.dart';
@@ -27,9 +28,8 @@ class InvoicesListScreen extends StatefulWidget {
   State<InvoicesListScreen> createState() => _InvoicesListScreenState();
 }
 
-class _InvoicesListScreenState extends State<InvoicesListScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _InvoicesListScreenState extends State<InvoicesListScreen> {
+  InvoiceStatus? _filter;
   final _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -42,14 +42,7 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
   ];
 
   @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: _tabFilters.length, vsync: this);
-  }
-
-  @override
   void dispose() {
-    _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -81,9 +74,7 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
     final totalPending = provider.totalPendingPayments;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Bills', style: AppFonts.body(fontWeight: FontWeight.w700)),
-      ),
+      appBar: tabScreenAppBar(context, 'Bills'),
       // Empty list: its empty state already has the Add button.
       floatingActionButton: provider.invoices.isEmpty
           ? null
@@ -106,7 +97,7 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
               children: [
                 PremiumStatTile(
                   label: 'Billed',
-                  value: CurrencyFormatter.format(totalInvoiced),
+                  value: CurrencyFormatter.formatExact(totalInvoiced),
                   icon: Icons.receipt_long_outlined,
                   iconColor: palette.primary,
                   iconBg: palette.primary.withValues(alpha: 0.10),
@@ -115,7 +106,7 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
                 const SizedBox(width: 8),
                 PremiumStatTile(
                   label: 'Collected',
-                  value: CurrencyFormatter.format(totalCollected),
+                  value: CurrencyFormatter.formatExact(totalCollected),
                   icon: Icons.payments_outlined,
                   iconColor: palette.paid,
                   iconBg: palette.paid.withValues(alpha: 0.12),
@@ -124,7 +115,7 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
                 const SizedBox(width: 8),
                 PremiumStatTile(
                   label: 'Due',
-                  value: CurrencyFormatter.format(totalPending),
+                  value: CurrencyFormatter.formatExact(totalPending),
                   icon: Icons.groups_outlined,
                   iconColor: palette.pending,
                   iconBg: palette.pending.withValues(alpha: 0.12),
@@ -141,45 +132,23 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
               onChanged: (val) => setState(() => _searchQuery = val),
             ),
           ),
-          TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelStyle: AppFonts.body(
-              fontWeight: FontWeight.w700,
-              fontSize: AppText.caption,
-            ),
-            tabs: [
-              Tab(text: 'All Bills (${provider.invoices.length})'),
-              Tab(
-                text:
-                    'Paid (${provider.invoices.where((i) => i.status == InvoiceStatus.paid).length})',
-              ),
-              Tab(
-                text:
-                    'Partial (${provider.invoices.where((i) => i.status == InvoiceStatus.partial).length})',
-              ),
-              Tab(
-                text:
-                    'Pending (${provider.invoices.where((i) => i.status == InvoiceStatus.pending).length})',
-              ),
-              Tab(
-                text:
-                    'Cancelled (${provider.invoices.where((i) => i.status == InvoiceStatus.cancelled).length})',
-              ),
+          FilterChipsBar<InvoiceStatus>(
+            selected: _filter,
+            onSelected: (v) => setState(() => _filter = v),
+            options: [
+              for (final f in _tabFilters)
+                FilterOption(
+                  f == null ? 'All' : f.displayName,
+                  f,
+                  f == null
+                      ? provider.invoices.length
+                      : provider.invoices.where((i) => i.status == f).length,
+                ),
             ],
           ),
-
-          // Invoices List View
+          const SizedBox(height: 4),
           Expanded(
-            child: GarageRefresh(
-              child: TabBarView(
-                controller: _tabController,
-                children: _tabFilters.map((filter) {
-                  return _buildInvoicesList(provider, filter);
-                }).toList(),
-              ),
-            ),
+            child: GarageRefresh(child: _buildInvoicesList(provider, _filter)),
           ),
         ],
       ),
@@ -213,7 +182,11 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
         description: filter != null
             ? 'No bills with status "${filter.displayName}".'
             : 'No bills yet. Create a bill for serviced vehicles.',
-        buttonText: 'New bill',
+        // Only offered when there are none at all, not on an empty status
+        // tab or search (the FAB still creates one).
+        buttonText: filter == null && _searchQuery.trim().isEmpty
+            ? 'New bill'
+            : null,
         onButtonPressed: _createNewInvoice,
       );
     }
@@ -256,18 +229,34 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
                       ? DueAmountChip(
                           inv.isOverdue
                               ? 'Overdue'
-                              : '${CurrencyFormatter.format(inv.balanceDue)} due',
+                              : '${CurrencyFormatter.formatExact(inv.balanceDue)} due',
                         )
                       : StatusBadge.fromInvoiceStatus(inv.status),
                 ],
               ),
               const SizedBox(height: 6),
-              Text(
-                customer?.name ?? 'Customer',
-                style: AppFonts.body(
-                  fontSize: AppText.body,
-                  fontWeight: FontWeight.w700,
-                ),
+              // Name and amount share a row, so the card is one line shorter.
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(
+                      customer?.name ?? 'Customer',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.body(
+                        fontSize: AppText.body,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    CurrencyFormatter.formatExact(inv.grandTotal),
+                    style: AppFonts.figure(fontSize: AppText.title),
+                  ),
+                ],
               ),
               const SizedBox(height: 2),
               Text(
@@ -275,20 +264,11 @@ class _InvoicesListScreenState extends State<InvoicesListScreen>
                   vehicle?.registrationNumber,
                   vehicle?.displayName,
                 ].whereType<String>().join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppFonts.body(
                   fontSize: AppText.caption,
                   color: palette.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  CurrencyFormatter.format(inv.grandTotal),
-                  style: AppFonts.display(
-                    fontSize: AppText.title,
-                    fontWeight: FontWeight.w700,
-                  ),
                 ),
               ),
             ],

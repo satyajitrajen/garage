@@ -43,9 +43,10 @@ class MoreMenuScreen extends StatelessWidget {
 
     final userName = user?.name.trim() ?? '';
     final displayName = userName.isNotEmpty ? userName : garage.name;
-    final initial = displayName.isEmpty
+    // The banner is the garage's, so its tile shows the garage initial.
+    final initial = garage.name.trim().isEmpty
         ? '?'
-        : String.fromCharCode(displayName.runes.first).toUpperCase();
+        : String.fromCharCode(garage.name.trim().runes.first).toUpperCase();
     final subtitle = [
       if (user?.email != null && user!.email.isNotEmpty) user.email,
       if (membership != null)
@@ -60,9 +61,9 @@ class MoreMenuScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
             Text(
-              'Profile',
+              'More',
               style: AppFonts.display(
-                fontSize: AppText.headline,
+                fontSize: AppText.display,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -110,90 +111,29 @@ class MoreMenuScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          garage.city.isNotEmpty
-                              ? garage.city
-                              : (garage.tagline.isNotEmpty
-                                    ? garage.tagline
-                                    : 'Workshop'),
-                          style: AppFonts.body(
-                            fontSize: AppText.caption,
-                            color: Colors.white.withValues(alpha: 0.9),
+                        if (userName.isNotEmpty)
+                          Text(
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.body(
+                              fontSize: AppText.body,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // —— Identity card ——
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: palette.card,
-                borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-                border: Border.all(color: palette.border),
-                boxShadow: AppDimens.cardShadow(palette.textPrimary),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: palette.primaryLight,
-                      borderRadius: BorderRadius.circular(AppDimens.radiusTile),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      initial,
-                      style: AppFonts.body(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: palette.primary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFonts.body(
-                            fontSize: AppText.title,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
                         if (subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
                             subtitle,
-                            maxLines: 2,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppFonts.body(
                               fontSize: AppText.caption,
-                              color: palette.textSecondary,
+                              color: Colors.white.withValues(alpha: 0.9),
                             ),
                           ),
                         ],
-                        const SizedBox(height: 6),
-                        Text(
-                          garage.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFonts.body(
-                            fontSize: AppText.label,
-                            fontWeight: FontWeight.w600,
-                            color: palette.primary,
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -425,8 +365,11 @@ class _ToolGrid extends StatelessWidget {
           runSpacing: gap,
           children: [
             for (final tile in tiles)
+              // Fixed height so a two-line label ("Attendance & payroll")
+              // doesn't make one tile taller than its row.
               SizedBox(
                 width: width,
+                height: 104,
                 child: _GatedTool(tile: tile),
               ),
           ],
@@ -472,16 +415,21 @@ class _ToolButton extends StatelessWidget {
     final palette = context.palette;
     final iconColor = locked ? palette.textMuted : palette.primary;
     final textColor = locked ? palette.textMuted : palette.textPrimary;
+    // White tile with a hairline border, like every other card (grey on the
+    // grey page background read as disabled).
     return Material(
-      color: palette.cardAlt,
-      borderRadius: BorderRadius.circular(AppDimens.radiusTile),
+      color: palette.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppDimens.radiusTile),
+        side: BorderSide(color: palette.border),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppDimens.radiusTile),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 16, 10, 14),
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Stack(
                 clipBehavior: Clip.none,

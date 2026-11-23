@@ -6,6 +6,10 @@ import '../../utils/permissions.dart';
 import '../../models/customer.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_palette.dart';
+import '../../utils/contact_actions.dart';
+import '../../utils/date_formatter.dart';
+import '../../utils/phone_format.dart';
+import '../../widgets/filter_chips_bar.dart';
 import '../../utils/currency_formatter.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../../widgets/gradient_button.dart';
@@ -22,10 +26,16 @@ class CustomersListScreen extends StatefulWidget {
   final bool isSelectionMode;
   final VehicleTargetAction targetAction;
 
+  /// Selection mode only: pop with the tapped [Customer] instead of chaining
+  /// into vehicle selection and [targetAction]. Used by pickers that collect
+  /// customer and vehicle themselves (the Home "Start work" card).
+  final bool returnCustomer;
+
   const CustomersListScreen({
     super.key,
     this.isSelectionMode = false,
     this.targetAction = VehicleTargetAction.createJobCard,
+    this.returnCustomer = false,
   });
 
   @override
@@ -43,7 +53,9 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
   }
 
   void _onCustomerSelected(Customer customer) {
-    if (widget.isSelectionMode) {
+    if (widget.isSelectionMode && widget.returnCustomer) {
+      Navigator.pop(context, customer);
+    } else if (widget.isSelectionMode) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -71,16 +83,17 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
 
     return Scaffold(
       backgroundColor: palette.background,
-      appBar: AppBar(
-        title: Text(
-          widget.isSelectionMode ? 'Select Customer' : 'Customers',
-          style: AppFonts.display(
-            fontSize: AppText.title,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
-          ),
-        ),
-      ),
+      appBar: widget.isSelectionMode
+          ? AppBar(
+              title: Text(
+                'Select customer',
+                style: AppFonts.display(
+                  fontSize: AppText.title,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          : tabScreenAppBar(context, 'Customers'),
       // Empty list: its empty state already has the Add button.
       floatingActionButton: provider.customers.isEmpty
           ? null
@@ -170,6 +183,14 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
                         final due = provider.getCustomerOutstandingBalance(
                           customer.id,
                         );
+                        DateTime? lastVisit;
+                        for (final j in provider.jobCards) {
+                          if (j.customerId != customer.id) continue;
+                          if (lastVisit == null ||
+                              j.createdAt.isAfter(lastVisit)) {
+                            lastVisit = j.createdAt;
+                          }
+                        }
                         return PremiumCard(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -178,12 +199,32 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
                           onTap: () => _onCustomerSelected(customer),
                           child: Row(
                             children: [
+                              // Initial avatar, like the Quick bill picker.
+                              CircleAvatar(
+                                radius: 22,
+                                backgroundColor: palette.primary.withValues(
+                                  alpha: 0.10,
+                                ),
+                                child: Text(
+                                  customer.name.trim().isEmpty
+                                      ? '?'
+                                      : customer.name.trim()[0].toUpperCase(),
+                                  style: AppFonts.body(
+                                    fontSize: AppText.subtitle,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.primary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       customer.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: AppFonts.body(
                                         fontSize: AppText.body,
                                         fontWeight: FontWeight.w700,
@@ -191,34 +232,146 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      customer.phone,
+                                      [
+                                        formatPhone(customer.phone),
+                                        if (lastVisit != null)
+                                          'Last visit ${AppDateFormatter.formatShortDate(lastVisit)}',
+                                      ].join(' · '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: AppFonts.body(
                                         fontSize: AppText.caption,
                                         color: palette.textSecondary,
                                       ),
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      vehicles.isEmpty
-                                          ? 'No vehicle'
-                                          : vehicles
-                                                .map(
-                                                  (v) => v.registrationNumber,
-                                                )
-                                                .join(', '),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppFonts.body(
-                                        fontSize: AppText.label,
-                                        color: palette.textMuted,
+                                    const SizedBox(height: 6),
+                                    // Plates as small chips so they scan
+                                    // like number plates, not body text.
+                                    if (vehicles.isEmpty)
+                                      Text(
+                                        'No vehicle',
+                                        style: AppFonts.body(
+                                          fontSize: AppText.label,
+                                          color: palette.textMuted,
+                                        ),
+                                      )
+                                    else
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          for (final v in vehicles.take(3))
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 3,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: palette.cardAlt,
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                  color: palette.border,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons
+                                                        .directions_car_filled_rounded,
+                                                    size: 12,
+                                                    color:
+                                                        palette.textSecondary,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Flexible(
+                                                    child: Text(
+                                                      v.registrationNumber,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: AppFonts.body(
+                                                        fontSize: AppText.label,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color:
+                                                            palette.textPrimary,
+                                                        letterSpacing: 0.4,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          if (vehicles.length > 3)
+                                            Text(
+                                              '+${vehicles.length - 3}',
+                                              style: AppFonts.body(
+                                                fontSize: AppText.label,
+                                                color: palette.textMuted,
+                                              ),
+                                            ),
+                                        ],
                                       ),
-                                    ),
                                   ],
                                 ),
                               ),
-                              if (due > 0)
-                                DueAmountChip(
-                                  '${CurrencyFormatter.format(due)} due',
+                              if (widget.isSelectionMode) ...[
+                                if (due > 0) ...[
+                                  const SizedBox(width: 8),
+                                  DueAmountChip(
+                                    '${CurrencyFormatter.formatExact(due)} due',
+                                  ),
+                                ],
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: palette.textMuted,
+                                ),
+                              ] else
+                                // Due amount over quick contact buttons:
+                                // calling a customer is the most common
+                                // reason to open this list.
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    if (due > 0) ...[
+                                      DueAmountChip(
+                                        '${CurrencyFormatter.formatExact(due)} due',
+                                      ),
+                                      const SizedBox(height: 6),
+                                    ],
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _ContactButton(
+                                          icon: Icons.call_rounded,
+                                          tooltip: 'Call ${customer.name}',
+                                          color: palette.paid,
+                                          onTap: () => ContactActions.call(
+                                            context,
+                                            customer.phone,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _ContactButton(
+                                          icon: Icons.chat_rounded,
+                                          tooltip: 'WhatsApp ${customer.name}',
+                                          color: const Color(0xFF25D366),
+                                          onTap: () => ContactActions.whatsapp(
+                                            context,
+                                            customer.phone,
+                                            message: ContactActions.greeting(
+                                              customerName: customer.name,
+                                              garageName: provider.profile.name,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                             ],
                           ),
@@ -228,6 +381,41 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Small round call / WhatsApp button on a customer row.
+class _ContactButton extends StatelessWidget {
+  const _ContactButton({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: color.withValues(alpha: 0.12),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(icon, size: 20, color: color),
+          ),
+        ),
       ),
     );
   }

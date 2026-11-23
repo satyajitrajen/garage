@@ -23,25 +23,29 @@ class PremiumCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final card = Container(
+    final radius = BorderRadius.circular(AppDimens.radiusCard);
+    // Shadow + border live on the outer box; the ink splash is clipped to the
+    // rounded shape by the Material inside it (Ink + boxShadow paints a grey
+    // rectangle behind the rounded corners).
+    return Container(
       margin: margin,
-      padding: padding,
       decoration: BoxDecoration(
         color: palette.card,
-        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+        borderRadius: radius,
         border: Border.all(color: palette.border.withValues(alpha: 0.85)),
         boxShadow: AppDimens.cardShadow(palette.textPrimary),
       ),
-      child: child,
-    );
-    if (onTap == null) return card;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        child: card,
-      ),
+      child: onTap == null
+          ? Padding(padding: padding, child: child)
+          : Material(
+              color: Colors.transparent,
+              borderRadius: radius,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(padding: padding, child: child),
+              ),
+            ),
     );
   }
 }
@@ -55,6 +59,7 @@ class PremiumHomeHeader extends StatelessWidget {
     this.notificationCount = 0,
     this.onBell,
     this.onAvatar,
+    this.trailing,
   });
 
   final String shopName;
@@ -62,6 +67,9 @@ class PremiumHomeHeader extends StatelessWidget {
   final int notificationCount;
   final VoidCallback? onBell;
   final VoidCallback? onAvatar;
+
+  /// Optional compact widget before the bell (e.g. the trial pill).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -76,8 +84,11 @@ class PremiumHomeHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
           alignment: Alignment.center,
+          // Garage initial — the same mark as the Profile card.
           child: Text(
-            'N',
+            shopName.trim().isEmpty
+                ? 'G'
+                : shopName.trim().characters.first.toUpperCase(),
             style: AppFonts.display(
               fontSize: AppText.title,
               fontWeight: FontWeight.w800,
@@ -97,6 +108,7 @@ class PremiumHomeHeader extends StatelessWidget {
             ),
           ),
         ),
+        if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         IconButton(
           tooltip: 'Notifications',
           onPressed: onBell,
@@ -156,63 +168,65 @@ class PremiumWelcomeHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final firstName = userName.trim().split(RegExp(r'\s+')).first;
     return SizedBox(
-      height: 132,
+      height: 96,
       child: Stack(
-        clipBehavior: Clip.none,
         children: [
+          // The photo has its own light backdrop, so keep it inside the hero
+          // (no negative offsets), round it, and fade its left edge into the
+          // page so it doesn't read as a pasted rectangle.
           Positioned(
-            right: -4,
-            top: 0,
-            bottom: 0,
-            width: 190,
-            child: CustomPaint(painter: _RedRibbonPainter(palette.primary)),
-          ),
-          Positioned(
-            right: -36,
+            right: 0,
             top: 4,
-            bottom: -8,
-            width: 220,
-            child: Image.asset(
-              assetPath,
-              fit: BoxFit.contain,
-              alignment: Alignment.centerRight,
-              errorBuilder: (_, error, stackTrace) => Align(
-                alignment: Alignment.centerRight,
-                child: Icon(
-                  Icons.directions_car_filled_rounded,
-                  size: 120,
-                  color: palette.primary.withValues(alpha: 0.28),
+            bottom: 4,
+            width: 150,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Colors.transparent, Colors.black],
+                  stops: [0.0, 0.35],
+                ).createShader(rect),
+                child: Image.asset(
+                  assetPath,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  errorBuilder: (_, error, stackTrace) => Align(
+                    alignment: Alignment.centerRight,
+                    child: Icon(
+                      Icons.directions_car_filled_rounded,
+                      size: 96,
+                      color: palette.primary.withValues(alpha: 0.28),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
+          // One greeting line + subtitle: the shop name is already in the
+          // header, so the hero stays short and Start work sits higher.
           Padding(
-            padding: const EdgeInsets.only(right: 128, top: 14),
+            padding: const EdgeInsets.only(right: 130),
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Welcome back,',
-                  style: AppFonts.body(
-                    fontSize: AppText.body,
-                    color: palette.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  userName,
+                  '${greetingForNow().replaceAll('!', '')}, $firstName',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppFonts.display(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                    fontSize: AppText.headline,
+                    fontWeight: FontWeight.w700,
                     color: palette.textPrimary,
-                    height: 1.15,
+                    height: 1.2,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   subtitle,
                   maxLines: 2,
@@ -230,90 +244,6 @@ class PremiumWelcomeHero extends StatelessWidget {
       ),
     );
   }
-}
-
-class _RedRibbonPainter extends CustomPainter {
-  _RedRibbonPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..style = PaintingStyle.fill;
-
-    paint.color = color.withValues(alpha: 0.16);
-    final back = Path()
-      ..moveTo(size.width * 0.18, 0)
-      ..cubicTo(
-        size.width * 0.42,
-        size.height * 0.08,
-        size.width * 0.55,
-        size.height * 0.35,
-        size.width * 0.48,
-        size.height * 0.58,
-      )
-      ..cubicTo(
-        size.width * 0.40,
-        size.height * 0.82,
-        size.width * 0.62,
-        size.height * 0.95,
-        size.width,
-        size.height,
-      )
-      ..lineTo(size.width, 0)
-      ..close();
-    canvas.drawPath(back, paint);
-
-    paint.color = color.withValues(alpha: 0.28);
-    final mid = Path()
-      ..moveTo(size.width * 0.38, 0)
-      ..cubicTo(
-        size.width * 0.58,
-        size.height * 0.12,
-        size.width * 0.70,
-        size.height * 0.38,
-        size.width * 0.62,
-        size.height * 0.62,
-      )
-      ..cubicTo(
-        size.width * 0.54,
-        size.height * 0.86,
-        size.width * 0.78,
-        size.height,
-        size.width,
-        size.height,
-      )
-      ..lineTo(size.width, 0)
-      ..close();
-    canvas.drawPath(mid, paint);
-
-    paint.color = color.withValues(alpha: 0.42);
-    final front = Path()
-      ..moveTo(size.width * 0.58, 0)
-      ..cubicTo(
-        size.width * 0.74,
-        size.height * 0.18,
-        size.width * 0.86,
-        size.height * 0.42,
-        size.width * 0.78,
-        size.height * 0.68,
-      )
-      ..cubicTo(
-        size.width * 0.72,
-        size.height * 0.88,
-        size.width * 0.90,
-        size.height,
-        size.width,
-        size.height,
-      )
-      ..lineTo(size.width, 0)
-      ..close();
-    canvas.drawPath(front, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _RedRibbonPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// Compact money / KPI tile from the premium mock (icon + label + value).
@@ -341,60 +271,48 @@ class PremiumStatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Ink(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            decoration: BoxDecoration(
-              color: palette.card,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: palette.border),
-              boxShadow: AppDimens.cardShadow(palette.textPrimary),
+      child: PremiumCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: 16, color: iconColor),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: iconBg,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(icon, size: 16, color: iconColor),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFonts.body(
-                    fontSize: AppText.label,
-                    color: palette.textSecondary,
-                    fontWeight: FontWeight.w500,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    style: AppFonts.display(
-                      fontSize: AppText.title,
-                      fontWeight: FontWeight.w800,
-                      color: valueColor ?? palette.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 10),
+            // One line so a row of tiles always lines up.
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.body(
+                fontSize: AppText.label,
+                color: palette.textSecondary,
+                fontWeight: FontWeight.w500,
+                height: 1.2,
+              ),
             ),
-          ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: AppFonts.figure(
+                  fontSize: AppText.title,
+                  color: valueColor ?? palette.textPrimary,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -437,23 +355,19 @@ class VehicleThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Image.asset(
-          'assets/images/vehicle_thumb_placeholder.jpg',
-          fit: BoxFit.cover,
-          errorBuilder: (_, error, stackTrace) => ColoredBox(
-            color: palette.cardAlt,
-            child: Icon(
-              Icons.directions_car_filled_rounded,
-              color: palette.primary,
-              size: size * 0.45,
-            ),
-          ),
-        ),
+    // Icon tile (same as the Home "In the workshop" rows); the stock photo
+    // cropped to a pink box with a black bar at this size.
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: palette.primary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        Icons.directions_car_filled_rounded,
+        color: palette.primary,
+        size: size * 0.45,
       ),
     );
   }
@@ -519,7 +433,7 @@ class PremiumHeroBanner extends StatelessWidget {
 
 String greetingForNow([DateTime? now]) {
   final h = (now ?? DateTime.now()).hour;
-  if (h < 12) return 'Good Morning!';
-  if (h < 17) return 'Good Afternoon!';
-  return 'Good Evening!';
+  if (h < 12) return 'Good morning!';
+  if (h < 17) return 'Good afternoon!';
+  return 'Good evening!';
 }

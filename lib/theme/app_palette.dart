@@ -24,6 +24,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.inProgress,
     required this.received,
     required this.ready,
+    required this.inspection,
     required this.delivered,
     required this.cancelled,
     required this.present,
@@ -56,6 +57,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color primary, primaryLight, primaryDark, accent, onPrimary;
   final Color paid, partial, pending, inProgress;
   final Color received, ready, delivered, cancelled;
+
+  /// Job status colour for "Inspection" (was the near-black accent, which
+  /// read as a disabled grey chip).
+  final Color inspection;
   final Color present, halfDay, absent, leave;
   final Color badgeRedBg, badgeRedIcon;
   final Color badgeOrangeBg, badgeOrangeIcon;
@@ -90,8 +95,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     pending: Color(0xFFF59E0B),
     inProgress: Color(0xFF2563EB),
     received: Color(0xFF6B6B6B),
-    ready: Color(0xFF25A75B),
-    delivered: Color(0xFF25A75B),
+    ready: Color(0xFF0D9488),
+    inspection: Color(0xFF7C3AED),
+    delivered: Color(0xFF6B6B6B),
     cancelled: Color(0xFF9A9A9A),
     present: Color(0xFF25A75B),
     halfDay: Color(0xFFF59E0B),
@@ -148,8 +154,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     pending: Color(0xFFFBBF24),
     inProgress: Color(0xFF60A5FA),
     received: Color(0xFF9CA3AF),
-    ready: Color(0xFF4ADE80),
-    delivered: Color(0xFF4ADE80),
+    ready: Color(0xFF2DD4BF),
+    inspection: Color(0xFFA78BFA),
+    delivered: Color(0xFF9CA3AF),
     cancelled: Color(0xFF71717A),
     present: Color(0xFF4ADE80),
     halfDay: Color(0xFFFBBF24),

@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 
 import '../providers/garage_provider.dart';
 import '../theme/app_palette.dart';
-import '../theme/app_text.dart';
 import 'customers/customers_list_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'invoices/invoices_list_screen.dart';
@@ -102,10 +101,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
     return Scaffold(
       backgroundColor: palette.background,
       extendBody: true,
-      // Pill (52) + its bottom margin (10); the Scaffold already adds the
+      // Pill (58) + its bottom margin (10); the Scaffold already adds the
       // device safe-area inset for the FAB.
       body: NavBarInset(
-        height: 62,
+        height: 68,
+        keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
         child: IndexedStack(index: _currentIndex, children: _screens),
       ),
       bottomNavigationBar: SafeArea(
@@ -139,10 +139,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
               label: 'Bills',
               badgeCount: pendingInvoicesCount,
             ),
+            // Holds Estimates, Price list, Expenses, Staff and settings as
+            // well as the account, so it's "More", not "Profile".
             const _PillNavItem(
-              icon: Icons.person_outline_rounded,
-              selectedIcon: Icons.person_rounded,
-              label: 'Profile',
+              icon: Icons.grid_view_outlined,
+              selectedIcon: Icons.grid_view_rounded,
+              label: 'More',
             ),
           ],
         ),
@@ -185,23 +187,17 @@ class _GlassPillNav extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
-          height: 52,
+          height: 58,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          // Solid frosted charcoal (the old dark→light grey gradient looked
+          // muddy over white cards).
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(32),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.28),
+              color: Colors.white.withValues(alpha: 0.10),
               width: 1,
             ),
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                const Color(0xFF3A2A2C).withValues(alpha: 0.88),
-                const Color(0xFF5A5456).withValues(alpha: 0.82),
-                const Color(0xFF8A8688).withValues(alpha: 0.78),
-              ],
-            ),
+            color: const Color(0xFF1C1718).withValues(alpha: 0.90),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.18),
@@ -214,7 +210,6 @@ class _GlassPillNav extends StatelessWidget {
             children: [
               for (var i = 0; i < items.length; i++)
                 Expanded(
-                  flex: currentIndex == i ? 4 : 2,
                   child: _PillNavButton(
                     item: items[i],
                     selected: currentIndex == i,
@@ -247,7 +242,7 @@ class _PillNavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final iconColor = selected
         ? Colors.white
-        : Colors.white.withValues(alpha: 0.78);
+        : Colors.white.withValues(alpha: 0.72);
 
     return Material(
       color: Colors.transparent,
@@ -257,22 +252,13 @@ class _PillNavButton extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          height: 44,
-          padding: EdgeInsets.symmetric(horizontal: selected ? 8 : 0),
           decoration: BoxDecoration(
             color: selected ? accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.35),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ]
-                : null,
+            borderRadius: BorderRadius.circular(26),
           ),
-          child: Row(
+          // Icon over a label on every tab, so staff can tell the tabs apart
+          // without having to open each one.
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Stack(
@@ -286,7 +272,7 @@ class _PillNavButton extends StatelessWidget {
                   if (!selected && item.badgeCount > 0)
                     Positioned(
                       top: -4,
-                      right: -8,
+                      right: -9,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         constraints: const BoxConstraints(
@@ -297,10 +283,6 @@ class _PillNavButton extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: accent,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.35),
-                            width: 1,
-                          ),
                         ),
                         child: Text(
                           '${item.badgeCount > 9 ? '9+' : item.badgeCount}',
@@ -315,21 +297,19 @@ class _PillNavButton extends StatelessWidget {
                     ),
                 ],
               ),
-              if (selected) ...[
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFonts.body(
-                      fontSize: AppText.label,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
+              const SizedBox(height: 2),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: AppFonts.body(
+                  fontSize: 10,
+                  height: 1.2,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: iconColor,
                 ),
-              ],
+              ),
             ],
           ),
         ),

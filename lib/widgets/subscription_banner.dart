@@ -14,7 +14,17 @@ import '../utils/date_formatter.dart';
 /// an amber countdown; expired / past-due / suspended / cancelled show red.
 /// Tapping opens the Billing screen.
 class SubscriptionBanner extends StatefulWidget {
-  const SubscriptionBanner({super.key});
+  /// Full-width strip: only shown when action is needed soon (trial ends in
+  /// ≤ [urgentTrialDays] days, expired, or past-due/suspended/cancelled).
+  const SubscriptionBanner({super.key}) : compact = false;
+
+  /// Small header pill ("Trial · 14d" / "Renew") that sits next to the bell,
+  /// so an ordinary trial doesn't take a full row of the dashboard.
+  const SubscriptionBanner.pill({super.key}) : compact = true;
+
+  final bool compact;
+
+  static const int urgentTrialDays = 3;
 
   @override
   State<SubscriptionBanner> createState() => _SubscriptionBannerState();
@@ -76,6 +86,68 @@ class _SubscriptionBannerState extends State<SubscriptionBanner> {
     // Palette slots in both themes: urgent (past-due/cancelled/suspended) is
     // red, trial is amber.
     final bg = urgent ? palette.absent : palette.pending;
+    void openBilling() => Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(MaterialPageRoute(builder: (_) => const BillingScreen()));
+
+    final needsAction =
+        urgent ||
+        (daysLeft != null && daysLeft <= SubscriptionBanner.urgentTrialDays);
+
+    if (widget.compact) {
+      final label = urgent
+          ? 'Renew'
+          : daysLeft == null
+          ? 'Trial'
+          : daysLeft < 0
+          ? 'Trial ended'
+          : daysLeft == 0
+          ? 'Trial · today'
+          : 'Trial · ${daysLeft}d';
+      return Semantics(
+        button: true,
+        label: text,
+        excludeSemantics: true,
+        child: Material(
+          color: bg.withValues(alpha: 0.14),
+          shape: StadiumBorder(
+            side: BorderSide(color: bg.withValues(alpha: 0.5)),
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: openBilling,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    urgent
+                        ? Icons.error_outline_rounded
+                        : Icons.workspace_premium_rounded,
+                    size: 14,
+                    color: bg,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    style: AppFonts.body(
+                      fontSize: AppText.label,
+                      fontWeight: FontWeight.w700,
+                      color: bg,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Plain trial with days to spare: the header pill is enough.
+    if (!needsAction) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -84,10 +156,7 @@ class _SubscriptionBannerState extends State<SubscriptionBanner> {
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => Navigator.of(
-            context,
-            rootNavigator: true,
-          ).push(MaterialPageRoute(builder: (_) => const BillingScreen())),
+          onTap: openBilling,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(

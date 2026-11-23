@@ -18,6 +18,7 @@ import '../invoices/invoice_preview_screen.dart';
 import 'create_quotation_screen.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
+import '../../utils/grouped_number.dart';
 
 class QuotationDetailScreen extends StatefulWidget {
   final String quotationId;
@@ -440,7 +441,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                               ),
                             ),
                             Text(
-                              '${vehicle?.displayName ?? ""} • ${quote.kmReading} KM',
+                              '${vehicle?.displayName ?? ""} • ${groupDigits(quote.kmReading)} km',
                               textAlign: TextAlign.end,
                               style: AppFonts.body(
                                 fontSize: AppText.caption,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'widgets/readable_width.dart';
 
@@ -22,6 +24,16 @@ import 'services/app_analytics.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Fonts ship in assets/google_fonts; never fetch them over the network.
+  GoogleFonts.config.allowRuntimeFetching = false;
+  LicenseRegistry.addLicense(() async* {
+    for (final family in ['Manrope', 'Poppins']) {
+      final text = await rootBundle.loadString(
+        'assets/google_fonts/$family-OFL.txt',
+      );
+      yield LicenseEntryWithLineBreaks([family], text);
+    }
+  });
   // Mock mode never talks to the backend, so it has no use for push.
   if (!ApiConfig.useMock) {
     await PushNotificationService.instance.initialize();
