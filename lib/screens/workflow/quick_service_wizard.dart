@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/premium_widgets.dart';
+import '../../utils/phone_format.dart';
 import '../../widgets/form_surfaces.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
@@ -103,11 +105,16 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
   }
 
   void _onCustomerSelected(Customer customer) {
+    // One vehicle: nothing to choose, go straight to the items.
+    final vehicles = context.read<GarageProvider>().getVehiclesForCustomer(
+      customer.id,
+    );
     setState(() {
       _selectedCustomer = customer;
       _selectedVehicle = null;
       _currentStep = 1;
     });
+    if (vehicles.length == 1) _onVehicleSelected(vehicles.first);
   }
 
   void _onVehicleSelected(Vehicle vehicle) {
@@ -124,7 +131,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
       MaterialPageRoute(
         builder: (_) => AddMaintenanceScreen(
           initialItems: _selectedItems,
-          title: 'Select Work Items for Bill',
+          title: 'Add items',
         ),
       ),
     );
@@ -212,7 +219,9 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
     final provider = Provider.of<GarageProvider>(context);
 
     return PopScope(
-      canPop: _currentStep == 0,
+      // Step 0, or the bill is already made (step 3): back leaves the wizard
+      // instead of stepping back into a bill that can't be edited.
+      canPop: _currentStep == 0 || _currentStep == 3,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && _currentStep > 0) {
           setState(() => _currentStep--);
@@ -222,9 +231,10 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
         appBar: AppBar(
           leading: IconButton(
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back_rounded),
+            // Platform back chevron, like every other screen.
+            icon: const BackButtonIcon(),
             onPressed: () {
-              if (_currentStep > 0) {
+              if (_currentStep > 0 && _currentStep < 3) {
                 setState(() => _currentStep--);
               } else {
                 Navigator.pop(context);
@@ -375,7 +385,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                           style: AppFonts.body(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
-                          '${c.phone} · ${vehicles.length} ${vehicles.length == 1 ? 'vehicle' : 'vehicles'}',
+                          '${formatPhone(c.phone)} · ${vehicles.length} ${vehicles.length == 1 ? 'vehicle' : 'vehicles'}',
                         ),
                         trailing: Icon(
                           Icons.arrow_forward_ios_rounded,
@@ -618,7 +628,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                             icon: Icons.build_circle_outlined,
                             title: 'No items added yet',
                             description:
-                                'Tap "Add Items" to choose oil, filters, labour, etc.',
+                                'Tap "Add" to choose oil, filters, labour, etc.',
                           ))
                   : ListView.separated(
                       shrinkWrap: scrolling,
@@ -629,35 +639,76 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final item = _selectedItems[index];
-                        return Card(
-                          child: ListTile(
-                            title: Text(
-                              item.name,
-                              style: AppFonts.body(fontWeight: FontWeight.w600),
+                        // Swipe left to remove (was an amber bin next to the
+                        // price), same as the job card.
+                        return Dismissible(
+                          key: ValueKey('qb-${item.id}'),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 20),
+                            decoration: BoxDecoration(
+                              color: palette.absent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(
+                                AppDimens.radiusCard,
+                              ),
                             ),
-                            subtitle: Text(
-                              '${formatQuantity(item.quantity)} ${item.unit} x ${CurrencyFormatter.format(item.unitPrice)}',
+                            child: Icon(
+                              Icons.delete_outline_rounded,
+                              color: palette.absent,
                             ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
+                          ),
+                          onDismissed: (_) {
+                            setState(() => _selectedItems.removeAt(index));
+                            showAppSnackBar(
+                              context,
+                              'Removed "${item.name}"',
+                              actionLabel: 'Undo',
+                              onAction: () => setState(
+                                () => _selectedItems.insert(
+                                  index.clamp(0, _selectedItems.length),
+                                  item,
+                                ),
+                              ),
+                            );
+                          },
+                          child: PremiumCard(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  CurrencyFormatter.format(item.totalAmount),
-                                  style: AppFonts.body(
-                                    fontWeight: FontWeight.w700,
-                                    color: palette.primary,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.name,
+                                        style: AppFonts.body(
+                                          fontSize: AppText.body,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${formatQuantity(item.quantity)} ${item.unit} × ${CurrencyFormatter.formatExact(item.unitPrice)}',
+                                        style: AppFonts.body(
+                                          fontSize: AppText.label,
+                                          color: palette.textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                IconButton(
-                                  tooltip: 'Remove item',
-                                  icon: Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 18,
-                                    color: palette.pending,
+                                Text(
+                                  CurrencyFormatter.formatExact(
+                                    item.totalAmount,
                                   ),
-                                  onPressed: () => setState(
-                                    () => _selectedItems.removeAt(index),
+                                  style: AppFonts.figure(
+                                    fontSize: AppText.subtitle,
                                   ),
                                 ),
                               ],
@@ -686,7 +737,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                         spacing: 12,
                         children: [
                           Text(
-                            'Subtotal: ${CurrencyFormatter.format(subtotal)}',
+                            'Subtotal: ${CurrencyFormatter.formatExact(subtotal)}',
                             style: AppFonts.body(
                               fontSize: AppText.label,
                               color: palette.textMuted,
@@ -702,7 +753,7 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                               ),
                             ),
                           Text(
-                            'GST: ${CurrencyFormatter.format(tax)}',
+                            'GST: ${CurrencyFormatter.formatExact(tax)}',
                             style: AppFonts.body(
                               fontSize: AppText.label,
                               color: palette.textMuted,
@@ -729,7 +780,9 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Text(
-                                    CurrencyFormatter.format(netGrandTotal),
+                                    CurrencyFormatter.formatExact(
+                                      netGrandTotal,
+                                    ),
                                     style: AppFonts.body(
                                       fontSize: AppText.headline,
                                       fontWeight: FontWeight.w700,

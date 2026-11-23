@@ -3,6 +3,8 @@ package api
 import (
 	"errors"
 	"net/http"
+	"regexp"
+	"strings"
 
 	"garage-backend/internal/auth"
 	"garage-backend/internal/httputil"
@@ -73,6 +75,13 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if patch.Profile != nil {
+		// Same GSTIN rule as the app: blank, or 15 characters in the GST
+		// format (2-digit state, PAN, entity, Z, check).
+		patch.Profile.GSTIN = strings.ToUpper(strings.TrimSpace(patch.Profile.GSTIN))
+		if patch.Profile.GSTIN != "" && !gstinPattern.MatchString(patch.Profile.GSTIN) {
+			httputil.Error(w, 400, "invalid_request", "gstin must be a valid 15-character GSTIN")
+			return
+		}
 		current.Profile = *patch.Profile
 	}
 	if patch.DefaultTaxPercent != nil {
@@ -113,3 +122,5 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	httputil.JSON(w, 200, current)
 }
+
+var gstinPattern = regexp.MustCompile(`^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`)

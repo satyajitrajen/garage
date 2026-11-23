@@ -5,6 +5,7 @@ import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
+import '../../widgets/form_surfaces.dart';
 import '../../data/api/api_exception.dart';
 import '../../models/expense.dart';
 import '../../models/payment.dart';
@@ -262,11 +263,13 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }
 
   void _pickDate() async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _expenseDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
+    final date = await showDateTimeSheet(
+      context,
+      title: 'Expense date',
+      initial: _expenseDate,
+      minimum: DateTime(2020),
+      maximum: DateTime.now(),
+      withTime: false,
     );
     // The picker can outlive this State (theme flip pops the route).
     if (!mounted) return;
@@ -358,7 +361,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _isEditing ? 'Edit Garage Expense' : 'Add Garage Expense',
+          _isEditing ? 'Edit expense' : 'Add expense',
           style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),

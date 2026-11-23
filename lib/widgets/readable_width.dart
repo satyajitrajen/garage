@@ -18,6 +18,18 @@ class ReadableWidth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // App-wide: tapping outside a text field closes the keyboard. iOS number
+    // pads have no Done key, so without this the keyboard could not be
+    // dismissed and covered the Save buttons. Taps on fields and buttons
+    // still go to them (the deeper recognizer wins the gesture arena).
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      child: _column(context),
+    );
+  }
+
+  Widget _column(BuildContext context) {
     final mq = MediaQuery.of(context);
     if (mq.size.width <= maxWidth) return child;
     return ColoredBox(

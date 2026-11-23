@@ -96,12 +96,6 @@ class FlowStepper extends StatelessWidget {
   }
 }
 
-/// Sign-up: create the account, then confirm the email address.
-const signupSteps = [
-  FlowStep('Account', Icons.storefront_rounded),
-  FlowStep('Verify email', Icons.mark_email_read_rounded),
-];
-
 /// Forgot password: request a code, then choose a new password.
 const resetSteps = [
   FlowStep('Get code', Icons.mail_outline_rounded),
@@ -110,11 +104,11 @@ const resetSteps = [
 
 /// New customer → job card / estimate (the customer screen is step one).
 const newCustomerJobSteps = [
-  FlowStep('Customer & vehicle', Icons.person_add_alt_1_rounded),
+  FlowStep('Customer', Icons.person_add_alt_1_rounded),
   FlowStep('Job card', Icons.assignment_rounded),
 ];
 const newCustomerEstimateSteps = [
-  FlowStep('Customer & vehicle', Icons.person_add_alt_1_rounded),
+  FlowStep('Customer', Icons.person_add_alt_1_rounded),
   FlowStep('Estimate', Icons.description_rounded),
 ];
 

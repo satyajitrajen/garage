@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
-import '../../widgets/flow_stepper.dart';
 
 import '../../data/api/api_exception.dart';
 import '../../providers/auth_provider.dart';
@@ -70,10 +69,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Create workshop account'),
-        bottom: flowStepperBar(steps: signupSteps, current: 0),
-      ),
+      appBar: AppBar(title: const Text('Create workshop account')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

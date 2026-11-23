@@ -10,7 +10,9 @@ import '../../utils/date_formatter.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../../widgets/gradient_button.dart';
 import '../../widgets/search_bar_widget.dart';
-import '../../widgets/list_row.dart';
+import '../../widgets/filter_chips_bar.dart';
+import '../../widgets/premium_widgets.dart';
+import '../../theme/app_palette.dart';
 import '../../widgets/status_badge.dart';
 import '../customers/customers_list_screen.dart';
 import '../vehicles/vehicle_selection_screen.dart';
@@ -25,9 +27,8 @@ class QuotationsListScreen extends StatefulWidget {
   State<QuotationsListScreen> createState() => _QuotationsListScreenState();
 }
 
-class _QuotationsListScreenState extends State<QuotationsListScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _QuotationsListScreenState extends State<QuotationsListScreen> {
+  QuotationStatus? _filter;
   final _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -41,17 +42,18 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
   ];
 
   @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: _tabFilters.length, vsync: this);
-  }
-
-  @override
   void dispose() {
-    _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
+
+  static const _labels = {
+    QuotationStatus.sent: 'Sent',
+    QuotationStatus.approved: 'Approved',
+    QuotationStatus.converted: 'Converted',
+    QuotationStatus.draft: 'Drafts',
+    QuotationStatus.rejected: 'Declined',
+  };
 
   void _createNewQuotation() {
     Navigator.push(
@@ -70,12 +72,7 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
     final provider = Provider.of<GarageProvider>(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Estimates',
-          style: AppFonts.body(fontWeight: FontWeight.w700),
-        ),
-      ),
+      appBar: tabScreenAppBar(context, 'Estimates'),
       // Empty list: its empty state already has the Add button.
       floatingActionButton: provider.quotations.isEmpty
           ? null
@@ -84,7 +81,7 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
               child: GradientFloatingActionButton(
                 onPressed: _createNewQuotation,
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('New Estimate'),
+                label: const Text('New estimate'),
               ),
             ),
       body: Column(
@@ -97,42 +94,25 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
               onChanged: (val) => setState(() => _searchQuery = val),
             ),
           ),
-          TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            // Same type scale and counts as the Jobs and Bills tabs.
-            labelStyle: AppFonts.body(
-              fontWeight: FontWeight.w700,
-              fontSize: AppText.caption,
-            ),
-            unselectedLabelStyle: AppFonts.body(
-              fontWeight: FontWeight.w500,
-              fontSize: AppText.caption,
-            ),
-            tabs: [
-              for (final (label, status) in [
-                ('All', null),
-                ('Sent', QuotationStatus.sent),
-                ('Approved', QuotationStatus.approved),
-                ('Converted', QuotationStatus.converted),
-                ('Drafts', QuotationStatus.draft),
-                ('Rejected', QuotationStatus.rejected),
-              ])
-                Tab(
-                  text:
-                      '$label (${provider.quotations.where((q) => status == null || q.status == status).length})',
+          // Same filter chips as Jobs and Bills; empty statuses are hidden.
+          FilterChipsBar<QuotationStatus>(
+            selected: _filter,
+            onSelected: (v) => setState(() => _filter = v),
+            options: [
+              for (final f in _tabFilters)
+                FilterOption(
+                  f == null ? 'All' : _labels[f]!,
+                  f,
+                  provider.quotations
+                      .where((q) => f == null || q.status == f)
+                      .length,
                 ),
             ],
           ),
+          const SizedBox(height: 4),
           Expanded(
             child: GarageRefresh(
-              child: TabBarView(
-                controller: _tabController,
-                children: _tabFilters.map((filter) {
-                  return _buildQuotationsList(provider, filter);
-                }).toList(),
-              ),
+              child: _buildQuotationsList(provider, _filter),
             ),
           ),
         ],
@@ -166,44 +146,94 @@ class _QuotationsListScreenState extends State<QuotationsListScreen>
     if (filtered.isEmpty) {
       return EmptyStateWidget(
         icon: Icons.description_outlined,
-        title: 'No Estimates Found',
+        title: 'No estimates found',
         description: filter != null
             ? 'No estimates with status "${filter.displayName}".'
             : 'No estimates created yet. Create an estimate for your customers.',
         // Only offered when there are none at all, not on an empty status
         // tab or search (the FAB still creates one).
         buttonText: filter == null && _searchQuery.trim().isEmpty
-            ? 'Create Estimate'
+            ? 'New estimate'
             : null,
         onButtonPressed: _createNewQuotation,
       );
     }
 
+    final palette = context.palette;
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(top: 8, bottom: 120),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
       itemCount: filtered.length,
-      separatorBuilder: (_, _) => const RowDivider(),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final quote = filtered[index];
         final customer = provider.getCustomerById(quote.customerId);
         final vehicle = provider.getVehicleById(quote.vehicleId);
-        return ListRow(
-          overline:
-              '${quote.quotationNumber} · ${AppDateFormatter.formatDate(quote.createdAt)}',
-          title: customer?.name ?? 'Customer',
-          subtitle: [
-            vehicle?.registrationNumber,
-            vehicle?.displayName,
-          ].whereType<String>().join(' · '),
-          detail: 'Valid ${quote.validityDays} days',
-          trailingTop: RowAmount(CurrencyFormatter.format(quote.grandTotal)),
-          trailingBottom: StatusBadge.fromQuotationStatus(quote.status),
+        // Same card as the Bills list: number/date + status, then the
+        // customer with the amount, then the vehicle and validity.
+        return PremiumCard(
+          padding: const EdgeInsets.all(14),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => QuotationDetailScreen(quotationId: quote.id),
             ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${quote.quotationNumber} · ${AppDateFormatter.formatDate(quote.createdAt)}',
+                      style: AppFonts.body(
+                        fontSize: AppText.label,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ),
+                  StatusBadge.fromQuotationStatus(quote.status),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(
+                      customer?.name ?? 'Customer',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.body(
+                        fontSize: AppText.body,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    CurrencyFormatter.formatExact(quote.grandTotal),
+                    style: AppFonts.figure(fontSize: AppText.title),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  vehicle?.registrationNumber,
+                  vehicle?.displayName,
+                  'Valid ${quote.validityDays} days',
+                ].whereType<String>().join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.body(
+                  fontSize: AppText.caption,
+                  color: palette.textSecondary,
+                ),
+              ),
+            ],
           ),
         );
       },

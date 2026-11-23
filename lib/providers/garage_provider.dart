@@ -740,7 +740,13 @@ class GarageProvider extends ChangeNotifier {
     }
   }
 
-  Future<Invoice> addInvoice(Invoice invoice) async {
+  /// [markJobDelivered]: close the linked job card too. Only the Quick
+  /// bill counter flow does that; billing a workshop job must not claim the
+  /// car was handed over (staff mark delivery themselves).
+  Future<Invoice> addInvoice(
+    Invoice invoice, {
+    bool markJobDelivered = false,
+  }) async {
     _lastSideEffectWarning = null;
     Invoice created;
     try {
@@ -768,8 +774,7 @@ class GarageProvider extends ChangeNotifier {
           ),
         );
       }
-      // If associated with a job card, mark job card as delivered
-      if (created.jobCardId != null) {
+      if (markJobDelivered && created.jobCardId != null) {
         await updateJobStatus(created.jobCardId!, JobStatus.delivered);
       }
     } catch (_) {
@@ -785,6 +790,7 @@ class GarageProvider extends ChangeNotifier {
     double discount = 0,
     double? taxPercent,
     String? notes,
+    bool markJobDelivered = false,
   }) async {
     // Provider-level duplicate guard: the detail screen hides its button once
     // an invoice exists, but a retry that races a slow API (or lands while
@@ -814,7 +820,7 @@ class GarageProvider extends ChangeNotifier {
       termsAndConditions: config.invoiceTerms,
     );
 
-    return addInvoice(invoice);
+    return addInvoice(invoice, markJobDelivered: markJobDelivered);
   }
 
   /// Quick Service counter flow in one call: opens a walk-in job card,
@@ -852,8 +858,8 @@ class GarageProvider extends ChangeNotifier {
             supervisorNotes: 'Created via Quick Service wizard',
           ),
         );
-    // addInvoice marks the job delivered as a side effect (invoice is tied
-    // to the job card), so the counter sale is closed out in one pass.
+    // A counter sale is handed over on the spot, so the job is closed out
+    // (delivered) in the same pass.
     final Invoice invoice;
     try {
       invoice = await createInvoiceFromJobCard(
@@ -861,6 +867,7 @@ class GarageProvider extends ChangeNotifier {
         discount: discount,
         taxPercent: taxPercent,
         notes: 'Quick Service counter bill',
+        markJobDelivered: true,
       );
     } catch (e) {
       throw QuickServiceBillingException(jobCard, e);

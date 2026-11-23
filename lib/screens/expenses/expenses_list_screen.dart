@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/filter_chips_bar.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
 import '../../models/expense.dart';
@@ -124,16 +125,7 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
 
     return Scaffold(
       backgroundColor: palette.background,
-      appBar: AppBar(
-        title: Text(
-          'Garage Expenses',
-          style: AppFonts.body(
-            fontSize: AppText.title,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.3,
-          ),
-        ),
-      ),
+      appBar: tabScreenAppBar(context, 'Expenses'),
       // Empty list: its empty state already has the Add button.
       floatingActionButton: provider.expenses.isEmpty
           ? null
@@ -142,7 +134,7 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
               child: GradientFloatingActionButton(
                 onPressed: _openAddExpense,
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Add Expense'),
+                label: const Text('Add expense'),
               ),
             ),
       body: Column(
@@ -289,11 +281,11 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
               child: expenses.isEmpty
                   ? EmptyStateWidget(
                       icon: Icons.account_balance_wallet_outlined,
-                      title: 'No Expenses Found',
+                      title: 'No expenses yet',
                       description: _selectedCategory != null
                           ? 'No expenses logged under "${_selectedCategory!.displayName}".'
                           : 'No expenses recorded yet.',
-                      buttonText: 'Add First Expense',
+                      buttonText: 'Add expense',
                       onButtonPressed: _openAddExpense,
                     )
                   : ListView.separated(
@@ -312,8 +304,17 @@ class _ExpensesListScreenState extends State<ExpensesListScreen> {
                           detail:
                               '${AppDateFormatter.formatDate(exp.expenseDate)} · ${exp.paymentMode.shortName}',
                           trailingTop: RowAmount(
-                            CurrencyFormatter.format(exp.amount),
+                            CurrencyFormatter.formatExact(exp.amount),
                           ),
+                          // Shows the bill/receipt photo is attached.
+                          trailingBottom: exp.receiptPath == null
+                              ? null
+                              : Icon(
+                                  Icons.receipt_long_rounded,
+                                  size: 16,
+                                  color: palette.textMuted,
+                                  semanticLabel: 'Receipt attached',
+                                ),
                           // Tap edits; delete lives behind a long press with a
                           // confirmation so it is never one stray tap away.
                           onTap: () => _openEditExpense(exp),

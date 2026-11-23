@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../utils/phone_format.dart';
 import '../../models/quotation.dart';
 import '../../models/maintenance_item.dart';
 import '../../providers/garage_provider.dart';
@@ -410,7 +411,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                               ),
                             ),
                             Text(
-                              customer?.phone ?? '',
+                              formatPhone(customer?.phone ?? ''),
                               style: AppFonts.body(
                                 fontSize: AppText.caption,
                                 color: palette.textSecondary,
@@ -734,7 +735,7 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                       label: const Text('Approve'),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        backgroundColor: palette.paid,
+                        backgroundColor: palette.primary,
                         foregroundColor: palette.onPrimary,
                       ),
                     ),

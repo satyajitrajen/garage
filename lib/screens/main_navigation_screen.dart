@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/garage_provider.dart';
 import '../theme/app_palette.dart';
+import '../theme/app_text.dart';
 import 'customers/customers_list_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'invoices/invoices_list_screen.dart';
@@ -97,20 +98,49 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (provider.loadError != null) {
+      // Padded, centred message with a normal-width button (the button used
+      // to stretch edge to edge).
       return Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, size: 40),
-              const SizedBox(height: 12),
-              const Text('Failed to load garage data'),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: provider.load,
-                child: const Text('Retry'),
+        backgroundColor: palette.background,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.cloud_off_rounded,
+                    size: 44,
+                    color: palette.textMuted,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    "Couldn't load your garage",
+                    textAlign: TextAlign.center,
+                    style: AppFonts.display(
+                      fontSize: AppText.headline,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Check your internet connection and try again.',
+                    textAlign: TextAlign.center,
+                    style: AppFonts.body(color: palette.textSecondary),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: provider.load,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(160, 48),
+                    ),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Try again'),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       );

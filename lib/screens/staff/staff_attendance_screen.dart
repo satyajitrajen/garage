@@ -361,13 +361,18 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        AppDateFormatter.formatDayDate(_selectedDate),
-                        style: AppFonts.body(
-                          fontSize: AppText.title,
-                          fontWeight: FontWeight.w700,
+                      // Flexible so a long date + status badge fit on small
+                      // phones with large text.
+                      Flexible(
+                        child: Text(
+                          AppDateFormatter.formatDayDate(_selectedDate),
+                          style: AppFonts.body(
+                            fontSize: AppText.title,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       if (selectedRecord != null)
                         Container(
                           padding: const EdgeInsets.symmetric(

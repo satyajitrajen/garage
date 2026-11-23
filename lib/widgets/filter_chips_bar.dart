@@ -36,6 +36,8 @@ class FilterChipsBar<T> extends StatelessWidget {
     final visible = options
         .where((o) => o.value == null || o.count > 0 || o.value == selected)
         .toList();
+    // Only "All" left (no records, or one status): nothing to filter.
+    if (visible.length <= 1) return const SizedBox.shrink();
     // Soft rectangles (8pt radius) instead of full pills: selected is a
     // tinted brand chip, the rest are plain with a hairline border; the
     // count sits in its own small badge.

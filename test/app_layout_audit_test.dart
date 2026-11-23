@@ -68,16 +68,27 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = originalFontFetching;
   });
 
-  const sizes = [Size(320, 640), Size(390, 844)];
-  const scales = [1.0, 1.3];
+  // Small and normal phones at normal/large text, plus dark mode,
+  // the largest allowed text and an iPad-sized window.
+  const configs = <(Size, double, bool)>[
+    (Size(320, 640), 1.0, false),
+    (Size(320, 640), 1.3, false),
+    (Size(390, 844), 1.0, false),
+    (Size(390, 844), 1.3, false),
+    (Size(390, 844), 1.0, true),
+    // The largest text the app allows (AppScale clamps at 1.45).
+    (Size(390, 844), 1.45, false),
+    (Size(320, 640), 1.45, false),
+    (Size(1024, 1366), 1.0, false),
+  ];
 
   for (final scenario in _scenarios) {
-    for (final size in sizes) {
-      for (final scale in scales) {
+    for (final (size, scale, dark) in configs) {
+      {
         for (final keyboard in [false, if (scenario.keyboardField != null) true]) {
           final description = '${scenario.name} | '
               '${size.width.toInt()}x${size.height.toInt()} | '
-              'text=$scale | keyboard=${keyboard ? 260 : 0}';
+              'text=$scale${dark ? ' | dark' : ''} | keyboard=${keyboard ? 260 : 0}';
           testWidgets(description, (tester) async {
             final garage = GarageProvider(MockGarageRepository());
             await garage.load();
@@ -114,6 +125,8 @@ void main() {
                 ],
                 child: MaterialApp(
                   theme: AppTheme.lightTheme,
+                  darkTheme: AppTheme.darkTheme,
+                  themeMode: dark ? ThemeMode.dark : ThemeMode.light,
                   builder: (context, child) => MediaQuery(
                     data: MediaQuery.of(context).copyWith(
                       textScaler: TextScaler.linear(scale),
@@ -160,7 +173,12 @@ void main() {
               await tester.pumpAndSettle();
               await _sweepVerticalContent(tester);
             }
-            expect(tester.takeException(), isNull, reason: description);
+            final ex = tester.takeException();
+            if (ex != null && const bool.fromEnvironment('AUDIT_DEBUG')) {
+              // ignore: avoid_print
+              print('AUDITERR ${ex is FlutterError ? ex.toStringDeep() : ex}');
+            }
+            expect(ex, isNull, reason: description);
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pumpAndSettle();
           });
@@ -343,7 +361,7 @@ Future<void> _tabs(WidgetTester tester, _Fixture fixture) async {
 }
 
 Future<void> _chooseLineItem(WidgetTester tester, _Fixture fixture) async {
-  final legacy = find.text('Add Items');
+  final legacy = find.text('Add items');
   await _tap(tester,
       legacy.evaluate().isNotEmpty ? legacy : find.widgetWithText(OutlinedButton, 'Add'));
   final name = fixture.garage.catalog.first.name;
@@ -392,9 +410,9 @@ final _scenarios = <_Scenario>[
   _Scenario('Create job card', (f) => CreateJobCardScreen(customer: f.customer, vehicle: f.vehicle),
     keyboardField: () => _input('Current KM *'), validate: true),
   _Scenario('Edit job card with items', (f) => CreateJobCardScreen(existing: f.job),
-    keyboardField: () => _input('Supervisor Diagnostic Remarks'), validate: true),
+    keyboardField: () => _input('Current KM *'), validate: true),
   _Scenario('Edit billed job card locked items', (f) => CreateJobCardScreen(existing: f.job, itemsLocked: true),
-    keyboardField: () => _input('Supervisor Diagnostic Remarks'), validate: true),
+    keyboardField: () => _input('Current KM *'), validate: true),
   _Scenario('Quotations list tabs', (_) => const QuotationsListScreen(), exercise: _tabs),
   _Scenario('Quotation detail', (f) => QuotationDetailScreen(quotationId: f.quote.id)),
   _Scenario('Create quotation', (f) => CreateQuotationScreen(customer: f.customer, vehicle: f.vehicle),
@@ -420,14 +438,14 @@ final _scenarios = <_Scenario>[
     }, keyboardField: () => _input('Cash Receipt / Handover Note (Optional)'), validate: true),
   _Scenario('Payment receipt sheet', (f) => PaymentCollectionScreen(invoice: f.unpaid),
     open: (tester, f) async {
-      await _tap(tester, find.text('Confirm & Record Payment'));
+      await _tap(tester, find.widgetWithText(ElevatedButton, 'Record payment'));
       expect(find.text('Payment received'), findsOneWidget);
       expect(f.garage.getInvoiceById(f.unpaid.id), isNotNull);
     }),
   _Scenario('Maintenance catalogue tabs', (_) => const AddMaintenanceScreen(), exercise: _tabs),
   _Scenario('Maintenance selected items', (f) => AddMaintenanceScreen(initialItems: f.job.items), exercise: _tabs),
   _Scenario('Maintenance custom item sheet', (_) => const AddMaintenanceScreen(),
-    open: (tester, _) => _tap(tester, find.text('Custom Item')),
+    open: (tester, _) => _tap(tester, find.text('Custom item')),
     keyboardField: () => _input('Item / Job Description *')),
   _Scenario('Expenses list', (_) => const ExpensesListScreen()),
   _Scenario('Add expense', (_) => const AddExpenseScreen(),
@@ -478,7 +496,11 @@ final _scenarios = <_Scenario>[
   _Scenario('Billing with fake auth', (_) => const BillingScreen()),
   _Scenario('Team with fake auth', (_) => const MembersScreen()),
   _Scenario('Team invite dialog with fake auth', (_) => const MembersScreen(),
-    open: (tester, _) => _tap(tester, find.text('Invite')),
+    open: (tester, _) async {
+      // "Add" opens a chooser sheet; the invite form is a full page now.
+      await _tap(tester, find.text('Add'));
+      await _tap(tester, find.text('Invite by email'));
+    },
     keyboardField: () => _input('Email')),
   _Scenario('Garage switcher sheet with fake auth', (_) => Scaffold(
       body: Builder(builder: (context) => TextButton(

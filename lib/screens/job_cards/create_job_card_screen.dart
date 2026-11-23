@@ -19,6 +19,9 @@ import 'job_card_detail_screen.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
 import '../../utils/grouped_number.dart';
+import '../../utils/quantity_formatter.dart';
+import '../../widgets/premium_widgets.dart';
+import '../../widgets/form_surfaces.dart';
 import '../../widgets/flow_stepper.dart';
 
 class CreateJobCardScreen extends StatefulWidget {
@@ -170,28 +173,18 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
   }
 
   void _pickPromisedDate() async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _promisedDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 60)),
+    // One wheel sheet for date + time (was a calendar popup then a clock
+    // popup).
+    final now = DateTime.now();
+    final picked = await showDateTimeSheet(
+      context,
+      title: 'Promised delivery',
+      initial: _promisedDate,
+      minimum: now.subtract(const Duration(minutes: 1)),
+      maximum: now.add(const Duration(days: 60)),
     );
-    if (date != null && mounted) {
-      final time = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.fromDateTime(_promisedDate),
-      );
-      if (time != null && mounted) {
-        setState(() {
-          _promisedDate = DateTime(
-            date.year,
-            date.month,
-            date.day,
-            time.hour,
-            time.minute,
-          );
-        });
-      }
+    if (picked != null && mounted) {
+      setState(() => _promisedDate = picked);
     }
   }
 
@@ -296,6 +289,46 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
     }
   }
 
+  /// The form is split into steps so nothing needs a long scroll:
+  /// check-in details, then complaints + inspection, then work + notes.
+  static const _steps = [
+    FlowStep('Check-in', Icons.speed_rounded),
+    FlowStep('Complaints', Icons.report_problem_outlined),
+    FlowStep('Work', Icons.build_rounded),
+  ];
+  static const _stepTitles = [
+    'Vehicle check-in',
+    'What does the customer need?',
+    'Work, parts & notes',
+  ];
+  int _step = 0;
+
+  bool get _onLastStep => _step == _steps.length - 1;
+
+  void _goTo(int step) {
+    FocusScope.of(context).unfocus();
+    setState(() => _step = step.clamp(0, _steps.length - 1));
+  }
+
+  void _next() {
+    // Complaints are required: check before leaving that step instead of
+    // only at the end.
+    if (_step == 1 &&
+        _complaints.isEmpty &&
+        _complaintController.text.trim().isEmpty) {
+      showAppSnackBar(
+        context,
+        'Add at least one complaint or service requirement',
+        type: SnackBarType.info,
+      );
+      return;
+    }
+    if (_step == 1 && _complaintController.text.trim().isNotEmpty) {
+      _addComplaint();
+    }
+    _goTo(_step + 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<GarageProvider>(context);
@@ -310,486 +343,618 @@ class _CreateJobCardScreenState extends State<CreateJobCardScreen> {
         ? provider.getVehicleById(widget.existing!.vehicleId)
         : widget.vehicle;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _isEditing ? 'Edit job' : 'New job',
-          style: AppFonts.body(fontWeight: FontWeight.w700),
+    // Inside the new customer → job flow the form's own steps continue that
+    // flow's stepper; otherwise they stand alone.
+    final outer = widget.flowSteps;
+    final allSteps = outer == null
+        ? _steps
+        : [...outer.sublist(0, outer.length - 1), ..._steps];
+    final current = (outer == null ? 0 : outer.length - 1) + _step;
+
+    final stepChildren = switch (_step) {
+      0 => _checkInStep(provider, palette, customer, vehicle),
+      1 => _complaintsStep(palette),
+      _ => _workStep(palette),
+    };
+
+    return PopScope(
+      // Back on a later step goes to the previous step, not out of the form.
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goTo(_step - 1);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _isEditing ? 'Edit job' : 'New job',
+            style: AppFonts.body(fontWeight: FontWeight.w700),
+          ),
+          actions: [
+            // Editing: save from any step, no need to walk to the end.
+            if (_isEditing && !_onLastStep)
+              TextButton(
+                onPressed: _isSaving ? null : _saveJobCard,
+                child: const Text('Save'),
+              ),
+          ],
+          bottom: flowStepperBar(steps: allSteps, current: current),
         ),
-        bottom: widget.flowSteps == null
-            ? null
-            : flowStepperBar(
-                steps: widget.flowSteps!,
-                current: widget.flowSteps!.length - 1,
-              ),
-      ),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Customer & Vehicle summary banner (read-only; locked in edit mode)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: palette.card,
-                  borderRadius: BorderRadius.circular(AppDimens.radiusTile),
-                  border: Border.all(color: palette.border),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: palette.primary.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(
-                          AppDimens.radiusBadge,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.car_repair_rounded,
-                        color: palette.primary,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            vehicle?.registrationNumber ?? 'Vehicle',
-                            style: AppFonts.body(
-                              fontSize: AppText.title,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${vehicle?.displayName ?? '—'} • ${customer?.name ?? '—'}',
-                            style: AppFonts.body(
-                              fontSize: AppText.body,
-                              color: palette.textSecondary,
-                            ),
-                          ),
-                          if (_isEditing) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              '${widget.existing!.jobCardNumber} • customer & vehicle locked',
-                              style: AppFonts.body(
-                                fontSize: AppText.label,
-                                color: palette.textMuted,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (_isEditing)
-                      Icon(
-                        Icons.lock_rounded,
-                        size: 18,
-                        color: palette.textMuted,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Current KM & Fuel Level Row
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _kmController,
-                      inputFormatters: const [GroupedDigitsInputFormatter()],
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: 'Current KM *',
-                        prefixIcon: Icon(
-                          Icons.speed_rounded,
-                          color: palette.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _fuelLevel,
-                      decoration: InputDecoration(
-                        labelText: 'Fuel Gauge',
-                        prefixIcon: Icon(
-                          Icons.local_gas_station_rounded,
-                          color: palette.primary,
-                        ),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'Empty',
-                          child: Text('Empty / Reserve'),
-                        ),
-                        DropdownMenuItem(value: '1/4', child: Text('1/4 Tank')),
-                        DropdownMenuItem(value: '1/2', child: Text('1/2 Tank')),
-                        DropdownMenuItem(value: '3/4', child: Text('3/4 Tank')),
-                        DropdownMenuItem(
-                          value: 'Full',
-                          child: Text('Full Tank'),
-                        ),
-                      ],
-                      onChanged: (val) =>
-                          setState(() => _fuelLevel = val ?? '1/2'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Lead Mechanic & Delivery Date
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _assignedStaffId,
-                      decoration: InputDecoration(
-                        labelText: 'Assign Mechanic',
-                        prefixIcon: Icon(
-                          Icons.person_pin_rounded,
-                          color: palette.primary,
-                        ),
-                      ),
-                      hint: const Text('Select Mechanic'),
-                      items: provider.staff
-                          .where((s) => s.isActive)
-                          .map(
-                            (s) => DropdownMenuItem(
-                              value: s.id,
-                              child: Text(
-                                '${s.name} (${s.role.displayName})',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) =>
-                          setState(() => _assignedStaffId = val),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // Promised Delivery Date & Time
-              InkWell(
-                onTap: _pickPromisedDate,
-                borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.card,
-                    borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
-                    border: Border.all(color: palette.border),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Icon(
-                        Icons.access_time_rounded,
-                        color: palette.primary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Promised Delivery Time',
-                              style: AppFonts.body(
-                                fontSize: AppText.label,
-                                color: palette.textMuted,
-                              ),
-                            ),
-                            Text(
-                              AppDateFormatter.formatDateTime(_promisedDate),
-                              style: AppFonts.body(
-                                fontSize: AppText.subtitle,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.edit_calendar_rounded,
-                        size: 18,
-                        color: palette.primary,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Customer Complaints / Demands
-              Text(
-                'Customer Complaints & Voice',
-                style: AppFonts.body(
-                  fontSize: AppText.title,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _complaintController,
-                      decoration: const InputDecoration(
-                        hintText:
-                            'e.g. Brake noise, Oil leak, AC cooling slow...',
-                      ),
-                      onSubmitted: (_) => _addComplaint(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: _addComplaint,
-                    icon: const Icon(Icons.add_rounded),
-                    style: IconButton.styleFrom(
-                      backgroundColor: palette.primary,
-                      foregroundColor: palette.onPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              if (_complaints.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                ..._complaints.asMap().entries.map((entry) {
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.primary.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.arrow_right_rounded, color: palette.primary),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            entry.value,
-                            style: AppFonts.body(
-                              fontSize: AppText.body,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Remove complaint',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () =>
-                              setState(() => _complaints.removeAt(entry.key)),
-                          icon: Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: palette.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
-              ],
-              const SizedBox(height: 24),
-
-              // Inspection Checklist
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Inspection & Vehicle Health Checklist',
-                      style: AppFonts.body(
-                        fontSize: AppText.title,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  // One tap ticks everything (or clears it again once all
-                  // are ticked) for a routine all-OK inspection.
-                  Builder(
-                    builder: (context) {
-                      final allChecked = _inspectionChecklist.values.every(
-                        (v) => v,
-                      );
-                      return TextButton(
-                        onPressed: () => setState(() {
-                          for (final key in _inspectionChecklist.keys) {
-                            _inspectionChecklist[key] = !allChecked;
-                          }
-                        }),
-                        child: Text(allChecked ? 'Clear all' : 'Check all'),
-                      );
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: palette.card,
-                  borderRadius: BorderRadius.circular(AppDimens.radiusTile),
-                  border: Border.all(color: palette.border),
-                ),
-                // Own Material so the tiles' ink isn't hidden by the
-                // container's background.
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    children: _inspectionChecklist.keys.map((key) {
-                      final checked = _inspectionChecklist[key] ?? true;
-                      return CheckboxListTile(
-                        value: checked,
-                        title: Text(
-                          key,
-                          style: AppFonts.body(fontSize: AppText.body),
-                        ),
-                        activeColor: palette.paid,
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        onChanged: (val) {
-                          setState(() {
-                            _inspectionChecklist[key] = val ?? false;
-                          });
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Items / Parts Selector Button
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Work Items & Parts (${_selectedItems.length})',
-                      style: AppFonts.body(
-                        fontSize: AppText.title,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  // A billed job locks its items; the disabled button carries
-                  // the same explanatory tooltip as the detail screen.
-                  Tooltip(
-                    message: _itemsLocked
-                        ? 'Locked — already billed'
-                        : 'Add parts & labour items',
-                    child: TextButton.icon(
-                      onPressed: _itemsLocked ? null : _openAddItems,
-                      icon: const Icon(
-                        Icons.add_circle_outline_rounded,
-                        size: 18,
-                      ),
-                      label: const Text('Add Items'),
-                    ),
-                  ),
-                ],
-              ),
-              if (_selectedItems.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                ..._selectedItems.asMap().entries.map((entry) {
-                  final item = entry.value;
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    child: ListTile(
-                      dense: true,
-                      title: Text(
-                        item.name,
-                        style: AppFonts.body(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${item.quantity} x ${CurrencyFormatter.format(item.unitPrice)}'
-                        '${_itemsLocked ? '' : '  ·  tap to edit price'}',
-                      ),
-                      onTap: _itemsLocked
-                          ? null
-                          : () => _editSelectedItem(entry.key),
-                      trailing: Text(
-                        CurrencyFormatter.format(item.totalAmount),
-                        style: AppFonts.body(
-                          fontWeight: FontWeight.w700,
-                          color: palette.primary,
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ],
-              const SizedBox(height: 16),
-
-              // Internal Notes
-              TextFormField(
-                controller: _notesController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Supervisor Diagnostic Remarks',
-                  hintText:
-                      'e.g. Scratches on front left bumper noted, spare wheel in trunk',
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Estimated Cost Note
-              TextFormField(
-                controller: _estCostController,
-                decoration: InputDecoration(
-                  labelText: 'Est. cost note (optional)',
-                  hintText: 'e.g. Approx 4,000 depending on parts availability',
-                  prefixIcon: Icon(
-                    Icons.description_rounded,
+        body: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            // New key per step so each step opens scrolled to the top.
+            key: ValueKey('job-step-$_step'),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Counts the whole flow (e.g. "Step 2 of 4" after adding
+                // the customer), matching the stepper above.
+                Text(
+                  'Step ${current + 1} of ${allSteps.length}',
+                  style: AppFonts.body(
+                    fontSize: AppText.label,
+                    fontWeight: FontWeight.w700,
                     color: palette.primary,
                   ),
                 ),
-              ),
-              const SizedBox(height: 32),
-
-              // Save Button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _isSaving ? null : _saveJobCard,
-                  icon: const Icon(Icons.check_circle_rounded),
-                  label: Text(
-                    _isEditing ? 'Save Changes' : 'Create & Issue Job Card',
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                const SizedBox(height: 2),
+                Text(
+                  _stepTitles[_step],
+                  style: AppFonts.display(
+                    fontSize: AppText.headline,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+                const SizedBox(height: 16),
+                ...stepChildren,
+              ],
+            ),
+          ),
+        ),
+        bottomNavigationBar: _stepActions(palette),
+      ),
+    );
+  }
+
+  Widget _stepActions(AppPalette palette) {
+    final primaryLabel = _onLastStep
+        ? (_isEditing ? 'Save changes' : 'Create job card')
+        : 'Next';
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.card,
+        border: Border(top: BorderSide(color: palette.border)),
+      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+          child: Row(
+            children: [
+              if (_step > 0) ...[
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isSaving ? null : () => _goTo(_step - 1),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 50),
+                    ),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('Back'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                flex: _step > 0 ? 2 : 1,
+                child: FilledButton.icon(
+                  onPressed: _isSaving
+                      ? null
+                      : (_onLastStep ? _saveJobCard : _next),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 50),
+                    backgroundColor: palette.primary,
+                    foregroundColor: palette.onPrimary,
+                  ),
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(
+                          _onLastStep
+                              ? Icons.check_circle_rounded
+                              : Icons.arrow_forward_rounded,
+                          size: 18,
+                        ),
+                  label: Text(primaryLabel),
+                ),
               ),
-              const SizedBox(height: 80),
             ],
           ),
         ),
       ),
     );
   }
+
+  List<Widget> _checkInStep(
+    GarageProvider provider,
+    AppPalette palette,
+    Customer? customer,
+    Vehicle? vehicle,
+  ) => [
+    // Customer & Vehicle summary banner (read-only; locked in edit mode)
+    Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(AppDimens.radiusTile),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: palette.primary.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
+            ),
+            child: Icon(
+              Icons.car_repair_rounded,
+              color: palette.primary,
+              size: 26,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  vehicle?.registrationNumber ?? 'Vehicle',
+                  style: AppFonts.body(
+                    fontSize: AppText.title,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${vehicle?.displayName ?? '—'} • ${customer?.name ?? '—'}',
+                  style: AppFonts.body(
+                    fontSize: AppText.body,
+                    color: palette.textSecondary,
+                  ),
+                ),
+                if (_isEditing) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${widget.existing!.jobCardNumber} • customer & vehicle locked',
+                    style: AppFonts.body(
+                      fontSize: AppText.label,
+                      color: palette.textMuted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (_isEditing)
+            Icon(Icons.lock_rounded, size: 18, color: palette.textMuted),
+        ],
+      ),
+    ),
+    const SizedBox(height: 20),
+
+    // Current KM & Fuel Level Row
+    Row(
+      children: [
+        Expanded(
+          child: TextFormField(
+            controller: _kmController,
+            inputFormatters: const [GroupedDigitsInputFormatter()],
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Current KM *',
+              prefixIcon: Icon(Icons.speed_rounded, color: palette.primary),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _fuelLevel,
+            decoration: InputDecoration(
+              labelText: 'Fuel Gauge',
+              prefixIcon: Icon(
+                Icons.local_gas_station_rounded,
+                color: palette.primary,
+              ),
+            ),
+            items: const [
+              DropdownMenuItem(value: 'Empty', child: Text('Empty / Reserve')),
+              DropdownMenuItem(value: '1/4', child: Text('1/4 Tank')),
+              DropdownMenuItem(value: '1/2', child: Text('1/2 Tank')),
+              DropdownMenuItem(value: '3/4', child: Text('3/4 Tank')),
+              DropdownMenuItem(value: 'Full', child: Text('Full Tank')),
+            ],
+            onChanged: (val) => setState(() => _fuelLevel = val ?? '1/2'),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 20),
+
+    // Lead Mechanic & Delivery Date
+    Row(
+      children: [
+        Expanded(
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _assignedStaffId,
+            decoration: InputDecoration(
+              labelText: 'Assign Mechanic',
+              prefixIcon: Icon(
+                Icons.person_pin_rounded,
+                color: palette.primary,
+              ),
+            ),
+            hint: const Text('Select Mechanic'),
+            items: provider.staff
+                .where((s) => s.isActive)
+                .map(
+                  (s) => DropdownMenuItem(
+                    value: s.id,
+                    child: Text(
+                      '${s.name} (${s.role.displayName})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (val) => setState(() => _assignedStaffId = val),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 14),
+
+    // Promised Delivery Date & Time
+    InkWell(
+      onTap: _pickPromisedDate,
+      borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: palette.card,
+          borderRadius: BorderRadius.circular(AppDimens.radiusBadge),
+          border: Border.all(color: palette.border),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Icon(Icons.access_time_rounded, color: palette.primary, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Promised Delivery Time',
+                    style: AppFonts.body(
+                      fontSize: AppText.label,
+                      color: palette.textMuted,
+                    ),
+                  ),
+                  Text(
+                    AppDateFormatter.formatDateTime(_promisedDate),
+                    style: AppFonts.body(
+                      fontSize: AppText.subtitle,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.edit_calendar_rounded, size: 18, color: palette.primary),
+          ],
+        ),
+      ),
+    ),
+  ];
+
+  List<Widget> _complaintsStep(AppPalette palette) => [
+    // Customer Complaints / Demands
+    Text(
+      'Customer Complaints & Voice',
+      style: AppFonts.body(
+        fontSize: AppText.title,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    const SizedBox(height: 8),
+    Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _complaintController,
+            decoration: const InputDecoration(
+              hintText: 'e.g. Brake noise, Oil leak, AC cooling slow...',
+            ),
+            onSubmitted: (_) => _addComplaint(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filled(
+          onPressed: _addComplaint,
+          icon: const Icon(Icons.add_rounded),
+          style: IconButton.styleFrom(
+            backgroundColor: palette.primary,
+            foregroundColor: palette.onPrimary,
+          ),
+        ),
+      ],
+    ),
+    if (_complaints.isNotEmpty) ...[
+      const SizedBox(height: 10),
+      ..._complaints.asMap().entries.map((entry) {
+        return Container(
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: palette.primary.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.arrow_right_rounded, color: palette.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  entry.value,
+                  style: AppFonts.body(
+                    fontSize: AppText.body,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Remove complaint',
+                visualDensity: VisualDensity.compact,
+                onPressed: () =>
+                    setState(() => _complaints.removeAt(entry.key)),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: palette.textMuted,
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    ],
+    const SizedBox(height: 24),
+
+    // Inspection Checklist
+    Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Inspection & Vehicle Health Checklist',
+            style: AppFonts.body(
+              fontSize: AppText.title,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        // One tap ticks everything (or clears it again once all
+        // are ticked) for a routine all-OK inspection.
+        Builder(
+          builder: (context) {
+            final allChecked = _inspectionChecklist.values.every((v) => v);
+            return TextButton(
+              onPressed: () => setState(() {
+                for (final key in _inspectionChecklist.keys) {
+                  _inspectionChecklist[key] = !allChecked;
+                }
+              }),
+              child: Text(allChecked ? 'Clear all' : 'Check all'),
+            );
+          },
+        ),
+      ],
+    ),
+    const SizedBox(height: 8),
+    Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(AppDimens.radiusTile),
+        border: Border.all(color: palette.border),
+      ),
+      // Own Material so the tiles' ink isn't hidden by the
+      // container's background.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: _inspectionChecklist.keys.map((key) {
+            final checked = _inspectionChecklist[key] ?? true;
+            return CheckboxListTile(
+              value: checked,
+              title: Text(key, style: AppFonts.body(fontSize: AppText.body)),
+              activeColor: palette.paid,
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              onChanged: (val) {
+                setState(() {
+                  _inspectionChecklist[key] = val ?? false;
+                });
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    ),
+  ];
+
+  List<Widget> _workStep(AppPalette palette) => [
+    // Items / Parts Selector Button
+    Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Text(
+            'Parts & labour (${_selectedItems.length})',
+            style: AppFonts.body(
+              fontSize: AppText.title,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        // A billed job locks its items; the disabled button carries
+        // the same explanatory tooltip as the detail screen.
+        Tooltip(
+          message: _itemsLocked
+              ? 'Locked — already billed'
+              : 'Add parts & labour items',
+          child: TextButton.icon(
+            onPressed: _itemsLocked ? null : _openAddItems,
+            icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+            label: const Text('Add items'),
+          ),
+        ),
+      ],
+    ),
+    if (_selectedItems.isEmpty)
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          'No parts or labour yet — you can add them later too.',
+          style: AppFonts.body(
+            fontSize: AppText.label,
+            color: palette.textMuted,
+          ),
+        ),
+      )
+    else ...[
+      const SizedBox(height: 8),
+      // One card: a row per line (name, qty × rate, amount) and the total.
+      PremiumCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (final entry in _selectedItems.asMap().entries) ...[
+              if (entry.key > 0) Divider(height: 1, color: palette.divider),
+              InkWell(
+                onTap: _itemsLocked ? null : () => _editSelectedItem(entry.key),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              entry.value.name,
+                              style: AppFonts.body(
+                                fontSize: AppText.body,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${formatQuantity(entry.value.quantity)} × ${CurrencyFormatter.formatExact(entry.value.unitPrice)}'
+                              '${_itemsLocked ? '' : '  ·  tap to edit'}',
+                              style: AppFonts.body(
+                                fontSize: AppText.label,
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        CurrencyFormatter.formatExact(entry.value.totalAmount),
+                        style: AppFonts.figure(fontSize: AppText.subtitle),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: palette.cardAlt,
+                border: Border(top: BorderSide(color: palette.border)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Total',
+                      style: AppFonts.body(
+                        fontSize: AppText.body,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    CurrencyFormatter.formatExact(
+                      _selectedItems.fold<double>(
+                        0,
+                        (sum, i) => sum + i.totalAmount,
+                      ),
+                    ),
+                    style: AppFonts.figure(
+                      fontSize: AppText.title,
+                      color: palette.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+    const SizedBox(height: 16),
+
+    // Internal Notes
+    TextFormField(
+      controller: _notesController,
+      maxLines: 2,
+      decoration: const InputDecoration(
+        labelText: 'Supervisor Diagnostic Remarks',
+        hintText:
+            'e.g. Scratches on front left bumper noted, spare wheel in trunk',
+      ),
+    ),
+    const SizedBox(height: 14),
+
+    // Estimated Cost Note
+    TextFormField(
+      controller: _estCostController,
+      decoration: InputDecoration(
+        labelText: 'Est. cost note (optional)',
+        hintText: 'e.g. Approx 4,000 depending on parts availability',
+        prefixIcon: Icon(Icons.description_rounded, color: palette.primary),
+      ),
+    ),
+  ];
 }

@@ -14,7 +14,6 @@ import 'providers/auth_provider.dart';
 import 'providers/garage_provider.dart';
 import 'screens/auth/accept_invite_screen.dart';
 import 'screens/auth/login_screen.dart';
-import 'screens/auth/verify_email_screen.dart';
 import 'theme/app_scale.dart';
 import 'theme/app_theme.dart';
 import 'screens/main_navigation_screen.dart';
@@ -164,12 +163,8 @@ class _AppGateState extends State<AppGate> {
     if (deleteAt != null) {
       return DeletionPendingScreen(deleteAt: deleteAt);
     }
-    // Enforced: a fresh account cannot use the app until the email is
-    // verified. The screen offers resend / token paste, and sign-out (for
-    // dev mail setups where the link never lands).
-    if (!auth.isEmailVerified) {
-      return VerifyEmailScreen(email: auth.user?.email);
-    }
+    // Email verification is optional: unverified users go straight into
+    // the app and can verify later from Profile (or the More banner).
     if (auth.garageId == null) {
       return Scaffold(
         body: Center(

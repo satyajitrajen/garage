@@ -215,9 +215,20 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Save pinned at the bottom (it sat under the home indicator at the end
+      // of a long form).
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: FormPrimaryButton(
+          label: 'Save settings',
+          icon: Icons.check_rounded,
+          busy: _isSaving,
+          onPressed: _save,
+        ),
+      ),
       appBar: AppBar(
         title: Text(
-          'Garage Settings',
+          'Garage settings',
           style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
@@ -321,16 +332,7 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
             _field('receivedBy', 'Payments received by'),
             _field('notes', 'Bill notes', maxLines: 2),
             _field('terms', 'Terms & conditions', maxLines: 3),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: _isSaving ? null : _save,
-              icon: const Icon(Icons.check_rounded),
-              label: const Text('Save Settings'),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-            ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 24),
           ],
         ),
       ),

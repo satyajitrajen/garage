@@ -76,11 +76,14 @@ class EmptyStateWidget extends StatelessWidget {
                   ),
                   if (buttonText != null && onButtonPressed != null) ...[
                     const SizedBox(height: 24),
+                    // Sentence case with a + icon, like every other button
+                    // (all-caps read as shouting).
                     SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton(
+                      child: ElevatedButton.icon(
                         onPressed: onButtonPressed,
-                        child: Text(buttonText!.toUpperCase()),
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text(buttonText!),
                       ),
                     ),
                   ],

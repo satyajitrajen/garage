@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../widgets/premium_widgets.dart';
 import '../../models/customer.dart';
 import '../../models/vehicle.dart';
 import '../../models/quotation.dart';
@@ -365,7 +366,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   ElevatedButton.icon(
                     onPressed: _openAddItems,
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Add Items'),
+                    label: const Text('Add items'),
                     // Finite min width: the theme's full-width minimumSize
                     // breaks layout inside a Row.
                     style: ElevatedButton.styleFrom(
@@ -384,22 +385,79 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                       'Tap "+ Add Items" to pick from catalogue or add custom items',
                 )
               else
-                ..._items.map((item) {
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      title: Text(
-                        item.name,
-                        style: AppFonts.body(fontWeight: FontWeight.w600),
+                ..._items.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final item = entry.value;
+                  // Swipe left to remove, with Undo; tap-free row like
+                  // the Quick bill list.
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Dismissible(
+                      key: ValueKey('qi-${item.id}'),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 20),
+                        decoration: BoxDecoration(
+                          color: palette.absent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          Icons.delete_outline_rounded,
+                          color: palette.absent,
+                        ),
                       ),
-                      subtitle: Text(
-                        '${formatQuantity(item.quantity)} ${item.unit} @ ${CurrencyFormatter.formatBill(item.unitPrice)}',
-                      ),
-                      trailing: Text(
-                        CurrencyFormatter.formatBill(item.totalAmount),
-                        style: AppFonts.body(
-                          fontWeight: FontWeight.w700,
-                          color: palette.primary,
+                      onDismissed: (_) {
+                        setState(() => _items.removeAt(index));
+                        showAppSnackBar(
+                          context,
+                          'Removed "${item.name}"',
+                          actionLabel: 'Undo',
+                          onAction: () => setState(
+                            () => _items.insert(
+                              index.clamp(0, _items.length),
+                              item,
+                            ),
+                          ),
+                        );
+                      },
+                      child: PremiumCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.name,
+                                    style: AppFonts.body(
+                                      fontSize: AppText.body,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${formatQuantity(item.quantity)} ${item.unit} × ${CurrencyFormatter.formatExact(item.unitPrice)}',
+                                    style: AppFonts.body(
+                                      fontSize: AppText.label,
+                                      color: palette.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              CurrencyFormatter.formatExact(item.totalAmount),
+                              style: AppFonts.figure(
+                                fontSize: AppText.subtitle,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

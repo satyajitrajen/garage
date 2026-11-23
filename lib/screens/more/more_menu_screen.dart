@@ -275,7 +275,9 @@ class MoreMenuScreen extends StatelessWidget {
                   _Row(
                     icon: Icons.person_outline_rounded,
                     title: 'Edit profile',
-                    subtitle: 'Name and password',
+                    subtitle: auth.isEmailVerified
+                        ? 'Name and password'
+                        : 'Name, password · email not verified',
                     onTap: () => _push(context, const ProfileScreen()),
                   ),
                   _Row(

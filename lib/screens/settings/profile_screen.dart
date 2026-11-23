@@ -9,6 +9,7 @@ import '../../theme/app_text.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/error_message.dart';
 import '../../widgets/premium_widgets.dart';
+import '../auth/verify_email_screen.dart';
 import 'delete_account_dialog.dart';
 
 /// The signed-in user's own account: display name, password, and sign out.
@@ -179,14 +180,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        user?.email ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.body(
-                          fontSize: AppText.caption,
-                          color: palette.textSecondary,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              user?.email ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppFonts.body(
+                                fontSize: AppText.caption,
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ),
+                          if (auth.isEmailVerified) ...[
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.verified_rounded,
+                              size: 14,
+                              color: palette.paid,
+                              semanticLabel: 'Email verified',
+                            ),
+                          ],
+                        ],
                       ),
                       if (m != null) ...[
                         const SizedBox(height: 8),
@@ -232,6 +248,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
+          // Optional: verify any time from here.
+          if (!auth.isEmailVerified) ...[
+            const SizedBox(height: 12),
+            Material(
+              color: palette.pending.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => VerifyEmailScreen(email: user?.email),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.mark_email_unread_outlined,
+                        size: 20,
+                        color: palette.pending,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Email not verified',
+                              style: AppFonts.body(
+                                fontSize: AppText.body,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'Verify it so you can reset your password if you forget it.',
+                              style: AppFonts.body(
+                                fontSize: AppText.label,
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        'Verify',
+                        style: AppFonts.body(
+                          fontSize: AppText.caption,
+                          fontWeight: FontWeight.w700,
+                          color: palette.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
 
           _sectionLabel('Personal details', palette),

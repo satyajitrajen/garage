@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
-import '../../widgets/flow_stepper.dart';
 
 import '../../data/api/api_exception.dart';
 import '../../providers/auth_provider.dart';
@@ -68,9 +67,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     try {
       await context.read<AuthProvider>().verify(token: _token.text);
       if (!mounted) return;
-      // No pop needed: AppGate re-checks verification on notifyListeners
-      // and returns to the main app once this is true.
-      showAppSnackBar(context, 'Email verified.');
+      showAppSnackBar(context, 'Email verified.', type: SnackBarType.success);
+      // Opened from Profile / More: go back once verified.
+      if (Navigator.of(context).canPop()) Navigator.of(context).pop();
     } on ApiException catch (e) {
       if (!mounted) return;
       showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
@@ -88,10 +87,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Verify email'),
-        bottom: flowStepperBar(steps: signupSteps, current: 1),
-      ),
+      appBar: AppBar(title: const Text('Verify email')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -148,16 +144,6 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                     FilledButton(
                       onPressed: auth.isBusy ? null : _confirm,
                       child: const Text('Confirm verification'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: () async {
-                        // Escape hatch: if verification emails never arrive
-                        // (dev mail setup, spam filter), sign out and try
-                        // another address from the Login screen.
-                        await context.read<AuthProvider>().logout();
-                      },
-                      child: const Text('Sign out'),
                     ),
                   ],
                 ),

@@ -265,7 +265,7 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Record Payment / Collection',
+          'Record payment',
           style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
       ),
@@ -547,10 +547,11 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                           ),
                         )
                       : const Icon(Icons.verified_rounded),
-                  label: const Text('Confirm & Record Payment'),
+                  label: const Text('Record payment'),
+                  // Brand red like every other main action.
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: palette.paid,
+                    backgroundColor: palette.primary,
                     foregroundColor: palette.onPrimary,
                   ),
                 ),

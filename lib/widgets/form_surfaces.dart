@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_fonts.dart';
@@ -124,16 +125,21 @@ class FormSection extends StatelessWidget {
                 ),
               ),
             ),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: palette.card,
+          // Material (not a coloured Container) so list tiles and switches
+          // inside keep their ink ripple.
+          Material(
+            color: palette.card,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: palette.border),
+              side: BorderSide(color: palette.border),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
             ),
           ),
         ],
@@ -294,4 +300,62 @@ class _ActionBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// iOS-style wheel date (and optionally time) picker in a bottom sheet,
+/// replacing the centred calendar + clock popups. Returns the picked value,
+/// or null when dismissed.
+Future<DateTime?> showDateTimeSheet(
+  BuildContext context, {
+  required String title,
+  required DateTime initial,
+  required DateTime minimum,
+  required DateTime maximum,
+  bool withTime = true,
+}) {
+  var value = initial.isBefore(minimum)
+      ? minimum
+      : initial.isAfter(maximum)
+      ? maximum
+      : initial;
+  return showFormSheet<DateTime>(
+    context,
+    title: title,
+    builder: (ctx, _) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 200,
+          child: CupertinoTheme(
+            data: CupertinoThemeData(
+              brightness: Theme.of(ctx).brightness,
+              textTheme: CupertinoTextThemeData(
+                dateTimePickerTextStyle: AppFonts.body(
+                  fontSize: 17,
+                  color: ctx.palette.textPrimary,
+                ),
+              ),
+            ),
+            child: CupertinoDatePicker(
+              mode: withTime
+                  ? CupertinoDatePickerMode.dateAndTime
+                  : CupertinoDatePickerMode.date,
+              initialDateTime: value,
+              minimumDate: minimum,
+              maximumDate: maximum,
+              minuteInterval: 1,
+              use24hFormat: false,
+              onDateTimeChanged: (v) => value = v,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FormPrimaryButton(
+          label: 'Done',
+          onPressed: () => Navigator.pop(ctx, value),
+        ),
+      ],
+    ),
+  );
 }

@@ -241,7 +241,13 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
     }
   }
 
-  void _showAddCustomItemSheet() {
+  /// [category] pre-selects the category (e.g. Labour from an empty Labour
+  /// tab), which also ticks "Count as labour" for labour.
+  void _showAddCustomItemSheet([ItemCategory? category]) {
+    if (category != null) {
+      _customCategory = category;
+      _customIsLabour = category == ItemCategory.labour;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -534,13 +540,13 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
         ),
         actions: [
           TextButton.icon(
-            onPressed: _showAddCustomItemSheet,
+            onPressed: () => _showAddCustomItemSheet(),
             icon: Icon(
               Icons.add_circle_outline_rounded,
               color: palette.primary,
             ),
             label: Text(
-              'Custom Item',
+              'Custom item',
               style: AppFonts.body(
                 color: palette.primary,
                 fontWeight: FontWeight.w600,
@@ -568,220 +574,93 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Header: count and Clear all.
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Expanded(
+                          Text(
+                            'Selected',
+                            style: AppFonts.body(
+                              fontSize: AppText.subtitle,
+                              fontWeight: FontWeight.w700,
+                              color: palette.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.primary.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
                             child: Text(
-                              'Selected Work Items (${_currentItems.length})',
+                              '${_currentItems.length}',
                               style: AppFonts.body(
-                                fontSize: AppText.subtitle,
-                                fontWeight: FontWeight.w700,
-                                color: palette.textPrimary,
+                                fontSize: AppText.label,
+                                fontWeight: FontWeight.w800,
+                                color: palette.primary,
                               ),
                             ),
                           ),
-                          if (_currentItems.isNotEmpty)
+                          const Spacer(),
+                          // The total is in the bottom bar already.
+                          if (_currentItems.isNotEmpty) ...[
                             TextButton(
                               onPressed: () =>
                                   setState(() => _currentItems.clear()),
                               style: TextButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                foregroundColor: palette.textSecondary,
+                                visualDensity: VisualDensity.compact,
                               ),
                               child: Text(
-                                'Clear All',
+                                'Clear all',
                                 style: AppFonts.body(
                                   fontSize: AppText.caption,
-                                  color: palette.pending,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
+                          ],
                         ],
                       ),
-                      if (_currentItems.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          // Grows with the text scale so the price lines fit.
-                          height:
-                              132 * MediaQuery.textScalerOf(context).scale(1),
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: _currentItems.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: 10),
-                            itemBuilder: (context, index) {
-                              final item = _currentItems[index];
-                              // Tap a selected line to change its price / qty.
-                              return GestureDetector(
-                                onTap: () => _editItem(index),
-                                child: Container(
-                                  width: 200,
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: palette.background,
-                                    borderRadius: BorderRadius.circular(
-                                      AppDimens.radiusBadge,
-                                    ),
-                                    border: Border.all(
-                                      color: item.isLabour
-                                          ? palette.inProgress.withOpacity(0.4)
-                                          : palette.primary.withOpacity(0.4),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              item.name,
-                                              style: AppFonts.body(
-                                                fontSize: AppText.caption,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                          // 36px touch target around a small glyph.
-                                          _TapTarget(
-                                            tooltip: 'Remove ${item.name}',
-                                            onTap: () => setState(
-                                              () =>
-                                                  _currentItems.removeAt(index),
-                                            ),
-                                            child: Icon(
-                                              Icons.close_rounded,
-                                              size: 18,
-                                              color: palette.textMuted,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Flexible(
-                                            child: FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              alignment: Alignment.centerLeft,
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(
-                                                    '@ ${CurrencyFormatter.format(item.unitPrice)}',
-                                                    style: AppFonts.body(
-                                                      fontSize: AppText.label,
-                                                      color: palette.textMuted,
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    CurrencyFormatter.format(
-                                                      item.totalAmount,
-                                                    ),
-                                                    style: AppFonts.body(
-                                                      fontSize: AppText.body,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color: palette.primary,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                          Row(
-                                            children: [
-                                              _TapTarget(
-                                                tooltip: 'Decrease quantity',
-                                                onTap: () =>
-                                                    _updateItemQuantity(
-                                                      index,
-                                                      -1,
-                                                    ),
-                                                child: Container(
-                                                  padding: const EdgeInsets.all(
-                                                    4,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    color: palette.cardAlt,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          6,
-                                                        ),
-                                                  ),
-                                                  child: const Icon(
-                                                    Icons.remove,
-                                                    size: 16,
-                                                  ),
-                                                ),
-                                              ),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 6,
-                                                    ),
-                                                child: Text(
-                                                  formatQuantity(item.quantity),
-                                                  style: AppFonts.body(
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: AppText.caption,
-                                                  ),
-                                                ),
-                                              ),
-                                              _TapTarget(
-                                                tooltip: 'Increase quantity',
-                                                onTap: () =>
-                                                    _updateItemQuantity(
-                                                      index,
-                                                      1,
-                                                    ),
-                                                child: Container(
-                                                  padding: const EdgeInsets.all(
-                                                    4,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    color: palette.cardAlt,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          6,
-                                                        ),
-                                                  ),
-                                                  child: const Icon(
-                                                    Icons.add,
-                                                    size: 16,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
+                      if (_currentItems.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'Pick parts and labour from the list below.',
+                            style: AppFonts.body(
+                              fontSize: AppText.label,
+                              color: palette.textMuted,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Tap an item to edit its price',
-                          style: AppFonts.body(
-                            fontSize: AppText.label,
-                            color: palette.textMuted,
+                        )
+                      else ...[
+                        const SizedBox(height: 8),
+                        // Compact rows (was a strip of tall side-scrolling
+                        // cards). Scrolls after ~3 rows so the catalogue
+                        // below stays visible.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight:
+                                190 * MediaQuery.textScalerOf(context).scale(1),
+                          ),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: palette.background,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: palette.border),
+                            ),
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              padding: EdgeInsets.zero,
+                              itemCount: _currentItems.length,
+                              separatorBuilder: (_, _) =>
+                                  Divider(height: 1, color: palette.divider),
+                              itemBuilder: (context, index) =>
+                                  _selectedRow(index, palette),
+                            ),
                           ),
                         ),
                       ],
@@ -935,16 +814,36 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
     }).toList();
 
     if (filtered.isEmpty) {
+      // Empty tab: offer to add one of this kind right here instead of
+      // only saying there is nothing.
+      final searching = _searchQuery.isNotEmpty;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            allCatalog.isEmpty
-                ? 'Your price list is empty.\nAdd a custom item and tick '
-                      '"Save to price list" to reuse it.'
-                : 'No items found in this category',
-            textAlign: TextAlign.center,
-            style: AppFonts.body(color: context.palette.textMuted),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                searching
+                    ? 'Nothing matches "$_searchQuery"'
+                    : allCatalog.isEmpty
+                    ? 'Your price list is empty.'
+                    : 'Nothing in ${filterCat?.displayName ?? 'the price list'} yet.',
+                textAlign: TextAlign.center,
+                style: AppFonts.body(color: palette.textMuted),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: () => _showAddCustomItemSheet(filterCat),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(
+                  filterCat == ItemCategory.labour
+                      ? 'Add labour charge'
+                      : 'Add custom item',
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -1095,6 +994,142 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
           ),
         );
       },
+    );
+  }
+
+  /// One selected line: type icon, name + unit price (tap to edit price /
+  /// discount), a − qty + stepper, the line total and remove.
+  Widget _selectedRow(int index, AppPalette palette) {
+    final item = _currentItems[index];
+    final tone = item.isLabour ? palette.inProgress : palette.primary;
+    return InkWell(
+      onTap: () => _editItem(index),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: tone.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                item.isLabour
+                    ? Icons.handyman_outlined
+                    : Icons.inventory_2_outlined,
+                size: 16,
+                color: tone,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.body(
+                      fontSize: AppText.caption,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${CurrencyFormatter.formatExact(item.unitPrice)} each',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.body(
+                            fontSize: AppText.label,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.edit_rounded,
+                        size: 11,
+                        color: palette.textMuted,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            // Quantity stepper in one outlined pill.
+            Container(
+              height: 32,
+              decoration: BoxDecoration(
+                color: palette.card,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: palette.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _stepButton(
+                    Icons.remove_rounded,
+                    'Decrease quantity',
+                    () => _updateItemQuantity(index, -1),
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 22),
+                    child: Text(
+                      formatQuantity(item.quantity),
+                      textAlign: TextAlign.center,
+                      style: AppFonts.body(
+                        fontSize: AppText.caption,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  _stepButton(
+                    Icons.add_rounded,
+                    'Increase quantity',
+                    () => _updateItemQuantity(index, 1),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 52),
+              child: Text(
+                CurrencyFormatter.formatExact(item.totalAmount),
+                textAlign: TextAlign.end,
+                style: AppFonts.figure(fontSize: AppText.caption),
+              ),
+            ),
+            _TapTarget(
+              tooltip: 'Remove ${item.name}',
+              onTap: () => setState(() => _currentItems.removeAt(index)),
+              child: Icon(
+                Icons.close_rounded,
+                size: 16,
+                color: palette.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stepButton(IconData icon, String tooltip, VoidCallback onTap) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(width: 30, height: 30, child: Icon(icon, size: 16)),
+      ),
     );
   }
 }

@@ -24,7 +24,7 @@ extension JobStatusExtension on JobStatus {
       case JobStatus.readyForDelivery:
         return 'Ready For Delivery';
       case JobStatus.delivered:
-        return 'Delivered & Invoiced';
+        return 'Delivered';
       case JobStatus.cancelled:
         return 'Cancelled';
     }

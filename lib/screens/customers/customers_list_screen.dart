@@ -57,6 +57,20 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
     if (widget.isSelectionMode && widget.returnCustomer) {
       Navigator.pop(context, customer);
     } else if (widget.isSelectionMode) {
+      // One vehicle: nothing to choose, go straight to the job/estimate/bill.
+      final vehicles = context.read<GarageProvider>().getVehiclesForCustomer(
+        customer.id,
+      );
+      if (vehicles.length == 1 &&
+          widget.targetAction != VehicleTargetAction.viewOnly) {
+        openVehicleTarget(
+          context,
+          customer: customer,
+          vehicle: vehicles.first,
+          action: widget.targetAction,
+        );
+        return;
+      }
       Navigator.push(
         context,
         MaterialPageRoute(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../utils/phone_format.dart';
 import '../../widgets/form_surfaces.dart';
 import '../../models/customer.dart';
 import '../../models/vehicle.dart';
@@ -41,46 +42,12 @@ class VehicleSelectionScreen extends StatefulWidget {
 class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
   Vehicle? _selectedVehicle;
 
-  void _proceedWithVehicle(Vehicle vehicle) {
-    switch (widget.targetAction) {
-      case VehicleTargetAction.createJobCard:
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => CreateJobCardScreen(
-              customer: widget.customer,
-              vehicle: vehicle,
-            ),
-          ),
-        );
-        break;
-      case VehicleTargetAction.createQuotation:
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => CreateQuotationScreen(
-              customer: widget.customer,
-              vehicle: vehicle,
-            ),
-          ),
-        );
-        break;
-      case VehicleTargetAction.createInvoice:
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => CreateInvoiceScreen(
-              customer: widget.customer,
-              vehicle: vehicle,
-            ),
-          ),
-        );
-        break;
-      case VehicleTargetAction.viewOnly:
-        Navigator.pop(context, vehicle);
-        break;
-    }
-  }
+  void _proceedWithVehicle(Vehicle vehicle) => openVehicleTarget(
+    context,
+    customer: widget.customer,
+    vehicle: vehicle,
+    action: widget.targetAction,
+  );
 
   void _openAddVehicleDialog() async {
     final newVehicle = await pushFormPage<Vehicle>(
@@ -173,7 +140,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            widget.customer.phone,
+                            formatPhone(widget.customer.phone),
                             style: AppFonts.body(
                               fontSize: AppText.caption,
                               color: palette.textSecondary,
@@ -332,7 +299,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: palette.primary.withOpacity(0.1),
+                                      color: palette.cardAlt,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
@@ -340,7 +307,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                                       style: AppFonts.body(
                                         fontSize: AppText.label,
                                         fontWeight: FontWeight.w600,
-                                        color: palette.primary,
+                                        color: palette.textSecondary,
                                       ),
                                     ),
                                   ),
@@ -453,5 +420,48 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
         ],
       ),
     );
+  }
+}
+
+/// Opens the screen [action] leads to for [customer]'s [vehicle] (job card,
+/// estimate or bill), or pops with the vehicle for [VehicleTargetAction.viewOnly].
+/// Shared so a customer with one vehicle can skip the vehicle picker.
+void openVehicleTarget(
+  BuildContext context, {
+  required Customer customer,
+  required Vehicle vehicle,
+  required VehicleTargetAction action,
+}) {
+  switch (action) {
+    case VehicleTargetAction.createJobCard:
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              CreateJobCardScreen(customer: customer, vehicle: vehicle),
+        ),
+      );
+      break;
+    case VehicleTargetAction.createQuotation:
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              CreateQuotationScreen(customer: customer, vehicle: vehicle),
+        ),
+      );
+      break;
+    case VehicleTargetAction.createInvoice:
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              CreateInvoiceScreen(customer: customer, vehicle: vehicle),
+        ),
+      );
+      break;
+    case VehicleTargetAction.viewOnly:
+      Navigator.pop(context, vehicle);
+      break;
   }
 }
