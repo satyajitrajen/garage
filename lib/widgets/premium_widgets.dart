@@ -76,36 +76,41 @@ class PremiumHomeHeader extends StatelessWidget {
     final palette = context.palette;
     return Row(
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: palette.primary,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          alignment: Alignment.center,
-          // Garage initial — the same mark as the Profile card.
-          child: Text(
-            shopName.trim().isEmpty
-                ? 'G'
-                : shopName.trim().characters.first.toUpperCase(),
-            style: AppFonts.display(
-              fontSize: AppText.title,
-              fontWeight: FontWeight.w800,
-              color: palette.onPrimary,
-            ),
-          ),
+        // App brand: NT logo + app name, with the garage underneath.
+        Image.asset(
+          'assets/images/logo.png',
+          height: 34,
+          fit: BoxFit.contain,
+          semanticLabel: 'NT Garage',
+          errorBuilder: (_, _, _) => const SizedBox(width: 34, height: 34),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            shopName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppFonts.display(
-              fontSize: AppText.title,
-              fontWeight: FontWeight.w700,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'NT Garage',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.display(
+                  fontSize: AppText.headline,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                ),
+              ),
+              Text(
+                shopName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.body(
+                  fontSize: AppText.label,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
         if (trailing != null) ...[const SizedBox(width: 8), trailing!],

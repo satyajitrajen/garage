@@ -36,8 +36,11 @@ class FilterChipsBar<T> extends StatelessWidget {
     final visible = options
         .where((o) => o.value == null || o.count > 0 || o.value == selected)
         .toList();
+    // Soft rectangles (8pt radius) instead of full pills: selected is a
+    // tinted brand chip, the rest are plain with a hairline border; the
+    // count sits in its own small badge.
     return SizedBox(
-      height: 40,
+      height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -46,32 +49,69 @@ class FilterChipsBar<T> extends StatelessWidget {
         itemBuilder: (context, i) {
           final o = visible[i];
           final isSelected = o.value == selected;
+          final fg = isSelected ? palette.primary : palette.textSecondary;
+          final radius = BorderRadius.circular(8);
           return Semantics(
             selected: isSelected,
             button: true,
+            label: '${o.label}, ${o.count}',
+            excludeSemantics: true,
             child: Material(
-              color: isSelected ? palette.textPrimary : palette.card,
-              shape: StadiumBorder(
+              color: isSelected
+                  ? palette.primary.withValues(alpha: 0.08)
+                  : palette.card,
+              shape: RoundedRectangleBorder(
+                borderRadius: radius,
                 side: BorderSide(
-                  color: isSelected ? palette.textPrimary : palette.border,
+                  color: isSelected
+                      ? palette.primary.withValues(alpha: 0.55)
+                      : palette.border,
                 ),
               ),
               child: InkWell(
-                customBorder: const StadiumBorder(),
+                borderRadius: radius,
                 onTap: () => onSelected(o.value),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Center(
-                    child: Text(
-                      '${o.label}  ${o.count}',
-                      style: AppFonts.body(
-                        fontSize: AppText.label,
-                        fontWeight: FontWeight.w700,
-                        color: isSelected
-                            ? palette.background
-                            : palette.textSecondary,
+                  padding: const EdgeInsets.only(left: 12, right: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        o.label,
+                        style: AppFonts.body(
+                          fontSize: AppText.caption,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: isSelected
+                              ? palette.primary
+                              : palette.textPrimary,
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 20),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected ? palette.primary : palette.cardAlt,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        // No `alignment`: it would stretch the badge to the
+                        // chip's full height.
+                        child: Text(
+                          '${o.count}',
+                          textAlign: TextAlign.center,
+                          style: AppFonts.body(
+                            fontSize: AppText.label,
+                            fontWeight: FontWeight.w700,
+                            color: isSelected ? palette.onPrimary : fg,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

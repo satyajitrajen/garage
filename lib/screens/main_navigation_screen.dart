@@ -20,6 +20,20 @@ class MainNavigationScreen extends StatefulWidget {
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
+
+  /// Tab indexes, for [selectTab].
+  static const int homeTab = 0, jobsTab = 1, customersTab = 2, billsTab = 3;
+  static const int moreTab = 4;
+
+  /// Switches the shell to [index] from a screen inside it (e.g. Home's
+  /// avatar opens the More tab, keeping the nav bar). Returns false when
+  /// [context] isn't under the shell.
+  static bool selectTab(BuildContext context, int index) {
+    final state = context.findAncestorStateOfType<_MainNavigationScreenState>();
+    if (state == null) return false;
+    state._select(index);
+    return true;
+  }
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen>
@@ -56,6 +70,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
     InvoicesListScreen(),
     MoreMenuScreen(),
   ];
+
+  void _select(int i) {
+    setState(() => _currentIndex = i);
+    _refreshIfStale();
+  }
 
   @override
   void initState() {
@@ -113,8 +132,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
         child: _GlassPillNav(
           currentIndex: _currentIndex,
           onTap: (i) {
-            setState(() => _currentIndex = i);
-            _refreshIfStale();
+            _select(i);
           },
           items: [
             const _PillNavItem(
@@ -183,7 +201,7 @@ class _GlassPillNav extends StatelessWidget {
     final palette = context.palette;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(32),
+      borderRadius: BorderRadius.circular(20),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
@@ -192,7 +210,7 @@ class _GlassPillNav extends StatelessWidget {
           // Solid frosted charcoal (the old dark→light grey gradient looked
           // muddy over white cards).
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(32),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: Colors.white.withValues(alpha: 0.10),
               width: 1,
@@ -248,13 +266,13 @@ class _PillNavButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(14),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             color: selected ? accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(14),
           ),
           // Icon over a label on every tab, so staff can tell the tabs apart
           // without having to open each one.

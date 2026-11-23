@@ -18,6 +18,8 @@ import '../customers/customers_list_screen.dart';
 import '../invoices/invoices_list_screen.dart';
 import '../job_cards/job_card_detail_screen.dart';
 import '../job_cards/job_cards_list_screen.dart';
+import '../main_navigation_screen.dart';
+import '../notifications/workshop_alerts.dart';
 import '../more/more_menu_screen.dart';
 
 /// Home: match the premium mock — welcome + SUV, start work, money, workshop.
@@ -91,8 +93,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
               PremiumHomeHeader(
                 shopName: shop.isEmpty ? 'NT Garage & Body Shop' : shop,
                 initial: avatarInitial,
-                notificationCount: provider.activeJobCards.length.clamp(0, 9),
-                onAvatar: () => _push(const MoreMenuScreen()),
+                // Badge = things needing attention (late, due today, ready,
+                // waiting for parts, overdue bills), listed behind the bell.
+                notificationCount: workshopAlerts(provider).length,
+                onBell: () => showWorkshopAlerts(context, provider),
+                // Switch to the More tab (keeps the nav bar); push only when
+                // Home is shown outside the shell.
+                onAvatar: () {
+                  if (!MainNavigationScreen.selectTab(
+                    context,
+                    MainNavigationScreen.moreTab,
+                  )) {
+                    _push(const MoreMenuScreen());
+                  }
+                },
                 trailing: const SubscriptionBanner.pill(),
               ),
               const SizedBox(height: 2),

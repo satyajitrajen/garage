@@ -10,7 +10,6 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_text.dart';
 import '../../utils/permissions.dart';
 import '../../widgets/permission_gate.dart';
-import '../../widgets/premium_widgets.dart';
 import '../auth/accept_invite_screen.dart';
 import '../auth/garage_switcher.dart';
 import '../billing/billing_screen.dart';
@@ -60,84 +59,102 @@ class MoreMenuScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            Text(
-              'More',
-              style: AppFonts.display(
-                fontSize: AppText.display,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                // Back when opened from Home's avatar (pushed, not a tab).
+                if (ModalRoute.of(context)?.canPop ?? false) ...[
+                  const BackButton(),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  'More',
+                  style: AppFonts.display(
+                    fontSize: AppText.display,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 14),
-            PremiumHeroBanner(
-              height: 132,
-              // No photo: the stock image carries another workshop's signage,
-              // which looked wrong under every garage's own name.
-              child: Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      initial,
-                      style: AppFonts.display(
-                        fontSize: AppText.headline,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
+            // Compact profile card: garage initial, garage + person, and a
+            // shortcut to edit the profile (was a 132pt gradient banner).
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [palette.primary, palette.primaryDark],
+                ),
+                borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+                boxShadow: AppDimens.accentGlow(palette.primary),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _push(context, const ProfileScreen()),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                    child: Row(
                       children: [
-                        Text(
-                          garage.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFonts.display(
-                            fontSize: AppText.title,
-                            fontWeight: FontWeight.w700,
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
                             color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            initial,
+                            style: AppFonts.display(
+                              fontSize: AppText.headline,
+                              fontWeight: FontWeight.w800,
+                              color: palette.primary,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        if (userName.isNotEmpty)
-                          Text(
-                            displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppFonts.body(
-                              fontSize: AppText.body,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                garage.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppFonts.display(
+                                  fontSize: AppText.title,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                [
+                                  if (userName.isNotEmpty) displayName,
+                                  if (subtitle.isNotEmpty) subtitle,
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppFonts.body(
+                                  fontSize: AppText.label,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                ),
+                              ),
+                            ],
                           ),
-                        if (subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppFonts.body(
-                              fontSize: AppText.caption,
-                              color: Colors.white.withValues(alpha: 0.9),
-                            ),
-                          ),
-                        ],
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
 
