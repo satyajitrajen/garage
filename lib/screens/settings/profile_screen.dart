@@ -8,6 +8,7 @@ import '../../theme/app_palette.dart';
 import '../../theme/app_text.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/error_message.dart';
+import '../../widgets/premium_widgets.dart';
 import 'delete_account_dialog.dart';
 
 /// The signed-in user's own account: display name, password, and sign out.
@@ -119,167 +120,341 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final palette = context.palette;
     final user = auth.user;
     final m = auth.currentMembership;
-    final name = user?.name ?? '';
-    final initial = name.isEmpty ? '?' : name.trim()[0].toUpperCase();
-    final sectionStyle = AppFonts.body(
-      fontSize: AppText.subtitle,
-      fontWeight: FontWeight.w700,
-    );
+    final name = user?.name.trim() ?? '';
+    final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    final initials = parts.isEmpty
+        ? '?'
+        : parts.length == 1
+        ? parts.first[0].toUpperCase()
+        : '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    final role = m == null
+        ? null
+        : '${m.role[0].toUpperCase()}${m.role.substring(1)}';
+    final nameChanged = _name.text.trim() != name;
 
     return Scaffold(
       backgroundColor: palette.background,
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: 0,
+        title: Text(
+          'Profile',
+          style: AppFonts.display(
+            fontSize: AppText.headline,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: palette.primary,
-                child: Text(
-                  initial,
-                  style: AppFonts.body(
-                    fontSize: AppText.headline,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+          // Who you are: initials, name, email, and role in this garage.
+          PremiumCard(
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: palette.primary.withValues(alpha: 0.10),
+                  child: Text(
+                    initials,
+                    style: AppFonts.display(
+                      fontSize: AppText.headline,
+                      fontWeight: FontWeight.w700,
+                      color: palette.primary,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: AppFonts.body(
-                        fontSize: AppText.headline,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      user?.email ?? '',
-                      style: AppFonts.body(
-                        fontSize: AppText.caption,
-                        color: palette.textSecondary,
-                      ),
-                    ),
-                    if (m != null)
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        '${m.role[0].toUpperCase()}${m.role.substring(1)} · ${m.garageName}',
+                        name.isEmpty ? 'Your profile' : name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.display(
+                          fontSize: AppText.headline,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        user?.email ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.body(
                           fontSize: AppText.caption,
                           color: palette.textSecondary,
                         ),
                       ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 28),
-          Text('Your name', style: sectionStyle),
-          const SizedBox(height: 10),
-          Form(
-            key: _nameForm,
-            child: TextFormField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _saveName(),
-              decoration: const InputDecoration(
-                labelText: 'Full name',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.person_outline),
-              ),
-              validator: (v) {
-                final t = (v ?? '').trim();
-                if (t.isEmpty) return 'Name is required';
-                if (t.length > 100) return 'Keep it under 100 characters';
-                return null;
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _savingName ? null : _saveName,
-            child: _savingName
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Save name'),
-          ),
-          const SizedBox(height: 32),
-          Text('Change password', style: sectionStyle),
-          const SizedBox(height: 10),
-          Form(
-            key: _passwordForm,
-            child: Column(
-              children: [
-                _passwordField(
-                  _current,
-                  'Current password',
-                  validator: (v) =>
-                      (v ?? '').isEmpty ? 'Enter your current password' : null,
-                ),
-                const SizedBox(height: 12),
-                _passwordField(
-                  _new,
-                  'New password (min 8 characters)',
-                  validator: (v) =>
-                      (v ?? '').length < 8 ? 'Use at least 8 characters' : null,
-                ),
-                const SizedBox(height: 12),
-                _passwordField(
-                  _confirm,
-                  'Confirm new password',
-                  validator: (v) =>
-                      v != _new.text ? 'Passwords do not match' : null,
+                      if (m != null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.primary.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                role!,
+                                style: AppFonts.body(
+                                  fontSize: AppText.label,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                m.garageName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppFonts.body(
+                                  fontSize: AppText.label,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _savingPassword ? null : _changePassword,
-            child: _savingPassword
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+          const SizedBox(height: 20),
+
+          _sectionLabel('Personal details', palette),
+          PremiumCard(
+            child: Form(
+              key: _nameForm,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    maxLength: _maxName,
+                    onChanged: (_) => setState(() {}),
+                    onFieldSubmitted: (_) => _saveName(),
+                    decoration: const InputDecoration(
+                      labelText: 'Full name',
+                      prefixIcon: Icon(Icons.person_outline_rounded),
+                      counterText: '',
                     ),
-                  )
-                : const Text('Change password'),
-          ),
-          const SizedBox(height: 32),
-          OutlinedButton.icon(
-            onPressed: _signOut,
-            icon: const Icon(Icons.logout_rounded),
-            label: const Text('Sign out'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: palette.primary,
-              side: BorderSide(color: palette.primary),
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(vertical: 14),
+                    validator: (v) {
+                      final t = (v ?? '').trim();
+                      if (t.isEmpty) return 'Name is required';
+                      if (t.length > _maxName) {
+                        return 'Keep it under $_maxName characters';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  // Only enabled once the name actually changed.
+                  _primaryButton(
+                    label: 'Save name',
+                    busy: _savingName,
+                    onPressed: nameChanged ? _saveName : null,
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => showDeleteAccountDialog(context),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
+          const SizedBox(height: 20),
+
+          _sectionLabel('Password', palette),
+          PremiumCard(
+            child: Form(
+              key: _passwordForm,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _passwordField(
+                    _current,
+                    'Current password',
+                    validator: (v) => (v ?? '').isEmpty
+                        ? 'Enter your current password'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  _passwordField(
+                    _new,
+                    'New password',
+                    helper: 'At least 8 characters',
+                    validator: (v) => (v ?? '').length < 8
+                        ? 'Use at least 8 characters'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  _passwordField(
+                    _confirm,
+                    'Confirm new password',
+                    validator: (v) =>
+                        v != _new.text ? 'Passwords do not match' : null,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 14,
+                        color: palette.textMuted,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Other devices are signed out after a change.',
+                          style: AppFonts.body(
+                            fontSize: AppText.label,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _primaryButton(
+                    label: 'Update password',
+                    busy: _savingPassword,
+                    onPressed: _changePassword,
+                  ),
+                ],
+              ),
             ),
-            child: const Text('Delete account'),
+          ),
+          const SizedBox(height: 20),
+
+          _sectionLabel('Account', palette),
+          PremiumCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                _accountRow(
+                  icon: Icons.logout_rounded,
+                  title: 'Sign out',
+                  subtitle: 'Sign out of NT Garage on this device',
+                  color: palette.textPrimary,
+                  onTap: _signOut,
+                  palette: palette,
+                ),
+                Divider(height: 1, indent: 60, color: palette.divider),
+                _accountRow(
+                  icon: Icons.delete_outline_rounded,
+                  title: 'Delete account',
+                  subtitle: 'Permanently remove your account',
+                  color: palette.absent,
+                  onTap: () => showDeleteAccountDialog(context),
+                  palette: palette,
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  static const int _maxName = 100;
+
+  Widget _sectionLabel(String text, AppPalette palette) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    child: Text(
+      text,
+      style: AppFonts.body(
+        fontSize: AppText.caption,
+        fontWeight: FontWeight.w700,
+        color: palette.textSecondary,
+        letterSpacing: 0.2,
+      ),
+    ),
+  );
+
+  Widget _primaryButton({
+    required String label,
+    required bool busy,
+    required VoidCallback? onPressed,
+  }) {
+    return FilledButton(
+      onPressed: busy ? null : onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: busy
+          ? const SizedBox(
+              height: 20,
+              width: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Text(label),
+    );
+  }
+
+  Widget _accountRow({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color color,
+    required VoidCallback onTap,
+    required AppPalette palette,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 18, color: color),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppFonts.body(
+                      fontSize: AppText.body,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: AppFonts.body(
+                      fontSize: AppText.label,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: palette.textMuted),
+          ],
+        ),
       ),
     );
   }
@@ -287,6 +462,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _passwordField(
     TextEditingController c,
     String label, {
+    String? helper,
     required String? Function(String?) validator,
   }) {
     return TextFormField(
@@ -295,8 +471,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       autofillHints: const [AutofillHints.password],
       decoration: InputDecoration(
         labelText: label,
-        border: const OutlineInputBorder(),
-        prefixIcon: const Icon(Icons.lock_outline),
+        helperText: helper,
+        prefixIcon: const Icon(Icons.lock_outline_rounded),
         suffixIcon: IconButton(
           tooltip: _obscure ? 'Show password' : 'Hide password',
           icon: Icon(

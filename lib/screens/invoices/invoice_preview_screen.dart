@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/whatsapp_icon.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -767,12 +768,13 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
             if (invoice.status != InvoiceStatus.cancelled) ...[
               Row(
                 children: [
-                  if (customer != null && customer.phone.trim().isNotEmpty) ...[
+                  if (customer != null &&
+                      customer.effectiveWhatsApp.trim().isNotEmpty) ...[
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () => ContactActions.whatsapp(
                           context,
-                          customer.phone,
+                          customer.effectiveWhatsApp,
                           message: _shareText(
                             invoice,
                             customer,
@@ -782,10 +784,10 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                         ),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 48),
-                          foregroundColor: const Color(0xFF1DA851),
-                          side: const BorderSide(color: Color(0xFF25D366)),
+                          foregroundColor: whatsAppGreenDark,
+                          side: const BorderSide(color: whatsAppGreen),
                         ),
-                        icon: const Icon(Icons.chat_rounded, size: 18),
+                        icon: const WhatsAppIcon(size: 18),
                         label: const Text('WhatsApp'),
                       ),
                     ),

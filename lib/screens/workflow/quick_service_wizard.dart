@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/form_surfaces.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
 import '../../models/customer.dart';
@@ -429,10 +430,9 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: () async {
-                  final newV = await showDialog<Vehicle>(
-                    context: context,
-                    builder: (_) =>
-                        AddVehicleDialog(customerId: _selectedCustomer!.id),
+                  final newV = await pushFormPage<Vehicle>(
+                    context,
+                    AddVehicleDialog(customerId: _selectedCustomer!.id),
                   );
                   if (!mounted) return;
                   if (newV != null) _onVehicleSelected(newV);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/form_surfaces.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/app_config.dart';
 import '../../data/garage_profile.dart';
@@ -162,30 +163,45 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
 
   Future<void> _addTaxOption() async {
     final controller = TextEditingController();
-    final value = await showDialog<double>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add GST rate'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(suffixText: '%'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final v = double.tryParse(controller.text.trim());
-              if (v != null && v >= 0 && v <= 100) Navigator.pop(ctx, v);
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+    String? error;
+    // Bottom sheet (was a popup); an invalid rate now says why instead of
+    // the Add button silently doing nothing.
+    final value = await showFormSheet<double>(
+      context,
+      title: 'Add GST rate',
+      subtitle: 'Shows up as a choice when you add parts and labour.',
+      builder: (ctx, setSheetState) {
+        void submit() {
+          final v = double.tryParse(controller.text.trim());
+          if (v == null || v < 0 || v > 100) {
+            setSheetState(() => error = 'Enter a rate between 0 and 100');
+            return;
+          }
+          Navigator.pop(ctx, v);
+        }
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onSubmitted: (_) => submit(),
+              decoration: InputDecoration(
+                labelText: 'GST rate',
+                suffixText: '%',
+                errorText: error,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FormPrimaryButton(label: 'Add rate', onPressed: submit),
+          ],
+        );
+      },
     );
     controller.dispose();
     if (value != null && !_taxOptions.contains(value)) {

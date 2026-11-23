@@ -106,7 +106,7 @@ void main() {
     await openForm(tester, provider, const AddVehicleDialog(customerId: 'c_1'),
         dialog: true, onResult: (value) => result = value);
     await fillVehicle(tester);
-    await press(tester, 'Save Vehicle');
+    await press(tester, 'Save vehicle');
     await tester.pumpAndSettle();
     expect((result as Vehicle).id, 'server-vehicle');
     expect(provider.getVehicleById((result as Vehicle).id), isNotNull);
@@ -118,17 +118,19 @@ void main() {
       ..failVehicle = true;
     await openForm(tester, provider, const AddVehicleDialog(customerId: 'c_1'), dialog: true);
     await fillVehicle(tester);
-    await press(tester, 'Save Vehicle');
-    await tester.tap(find.text('Save Vehicle'));
+    await press(tester, 'Save vehicle');
+    await tester.tap(find.text('Save vehicle'));
     await tester.pump();
     expect(provider.vehicleCreates, 1);
     provider.vehiclePending!.complete();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(AddVehicleDialog), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
+    // The form is a full page with its own Scaffold, so the host test
+    // scaffold behind it shows the same snack bar too.
+    expect(find.byType(SnackBar), findsWidgets);
     provider.failVehicle = false;
-    await press(tester, 'Save Vehicle');
+    await press(tester, 'Save vehicle');
     await tester.pumpAndSettle();
     expect(provider.vehicleCreates, 2);
     expect(find.byType(AddVehicleDialog), findsNothing);
@@ -140,7 +142,7 @@ void main() {
       await openForm(tester, provider, const AddVehicleDialog(customerId: 'c_1'), dialog: true);
       await fillVehicle(tester);
       await fill(tester, 'KM *', invalid);
-      await press(tester, 'Save Vehicle');
+      await press(tester, 'Save vehicle');
       expect(provider.vehicleCreates, 0);
       expect(find.byType(AddVehicleDialog), findsOneWidget);
     });

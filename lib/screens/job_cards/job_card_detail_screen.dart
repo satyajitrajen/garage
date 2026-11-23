@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/whatsapp_icon.dart';
 import '../../models/job_card.dart';
 import '../../models/maintenance_item.dart';
 import '../../models/vehicle.dart';
@@ -497,18 +498,18 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                             tooltip: 'WhatsApp ${customer.name}',
                             onPressed: () => ContactActions.whatsapp(
                               context,
-                              customer.phone,
+                              customer.effectiveWhatsApp,
                               message: ContactActions.greeting(
                                 customerName: customer.name,
                                 garageName: provider.profile.name,
                               ),
                             ),
-                            icon: const Icon(Icons.chat_rounded, size: 20),
+                            icon: const WhatsAppIcon(size: 20),
                             style: IconButton.styleFrom(
-                              foregroundColor: const Color(0xFF1DA851),
-                              backgroundColor: const Color(
-                                0xFF25D366,
-                              ).withValues(alpha: 0.14),
+                              foregroundColor: whatsAppGreenDark,
+                              backgroundColor: whatsAppGreen.withValues(
+                                alpha: 0.14,
+                              ),
                             ),
                           ),
                         ],

@@ -418,10 +418,10 @@ final _scenarios = <_Scenario>[
       await _tap(tester, find.text('Partial Payment'));
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Cash'));
     }, keyboardField: () => _input('Cash Receipt / Handover Note (Optional)'), validate: true),
-  _Scenario('Payment receipt dialog', (f) => PaymentCollectionScreen(invoice: f.unpaid),
+  _Scenario('Payment receipt sheet', (f) => PaymentCollectionScreen(invoice: f.unpaid),
     open: (tester, f) async {
       await _tap(tester, find.text('Confirm & Record Payment'));
-      expect(find.text('Payment Received!'), findsOneWidget);
+      expect(find.text('Payment received'), findsOneWidget);
       expect(f.garage.getInvoiceById(f.unpaid.id), isNotNull);
     }),
   _Scenario('Maintenance catalogue tabs', (_) => const AddMaintenanceScreen(), exercise: _tabs),
@@ -441,9 +441,9 @@ final _scenarios = <_Scenario>[
     keyboardField: () => find.byType(TextField).first, validate: true),
   _Scenario('Staff attendance', (f) => StaffAttendanceScreen(staff: f.garage.staff.first)),
   _Scenario('Staff payroll', (f) => StaffSalaryScreen(staff: f.garage.staff.first)),
-  _Scenario('Salary advance dialog', (f) => StaffSalaryScreen(staff: f.garage.staff.first),
+  _Scenario('Salary advance sheet', (f) => StaffSalaryScreen(staff: f.garage.staff.first),
     open: (tester, _) => _tap(tester, find.byTooltip('Record Advance')),
-    keyboardField: () => _input('Advance Amount (₹) *')),
+    keyboardField: () => _input('Amount')),
   _Scenario('Payroll staff picker sheet', (_) => const MoreMenuScreen(),
     open: (tester, _) async {
       final tile = find.text('Attendance & payroll');

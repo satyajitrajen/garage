@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/form_surfaces.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -142,216 +143,175 @@ class _AddVehicleDialogState extends State<AddVehicleDialog> {
   Widget build(BuildContext context) {
     final palette = context.palette;
 
-    // Plain AlertDialog: the theme's dialogTheme supplies the background
-    // (palette surface) and card-radius shape in both modes.
-    return AlertDialog(
-      content: Container(
-        constraints: const BoxConstraints(maxWidth: 500),
-        child: Form(
+    // Full-screen form (was a centred popup): fields in a scrolling list,
+    // Save pinned at the bottom. Pops with the saved vehicle.
+    return FormPage(
+      title: isEditing ? 'Edit vehicle' : 'Add vehicle',
+      actionLabel: isEditing ? 'Update vehicle' : 'Save vehicle',
+      actionIcon: Icons.check_rounded,
+      onAction: _saveVehicle,
+      children: [
+        Form(
           key: _formKey,
           autovalidateMode: _submitted
               ? AutovalidateMode.onUserInteraction
               : AutovalidateMode.disabled,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        isEditing ? 'Edit Vehicle' : 'Add New Vehicle',
-                        style: AppFonts.body(
-                          fontSize: AppText.headline,
-                          fontWeight: FontWeight.w700,
-                          color: palette.textPrimary,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
+          child: FormSection(
+            children: [
+              // Registration Number
+              TextFormField(
+                controller: _regNoController,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: 'Registration Number *',
+                  hintText: 'e.g. MH 12 AB 1234',
+                  prefixIcon: Icon(Icons.pin_rounded, color: palette.primary),
                 ),
-                const SizedBox(height: 16),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Registration number is required';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
 
-                // Registration Number
-                TextFormField(
-                  controller: _regNoController,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(
-                    labelText: 'Registration Number *',
-                    hintText: 'e.g. MH 12 AB 1234',
-                    prefixIcon: Icon(Icons.pin_rounded, color: palette.primary),
+              // Make & Model Row
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _makeController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Make *',
+                        hintText: 'e.g. Maruti, Hyundai',
+                      ),
+                      validator: (val) =>
+                          val == null || val.trim().isEmpty ? 'Required' : null,
+                    ),
                   ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'Registration number is required';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Make & Model Row
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _makeController,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Make *',
-                          hintText: 'e.g. Maruti, Hyundai',
-                        ),
-                        validator: (val) => val == null || val.trim().isEmpty
-                            ? 'Required'
-                            : null,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _modelController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Model *',
+                        hintText: 'e.g. Swift, Creta',
                       ),
+                      validator: (val) =>
+                          val == null || val.trim().isEmpty ? 'Required' : null,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _modelController,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Model *',
-                          hintText: 'e.g. Swift, Creta',
-                        ),
-                        validator: (val) => val == null || val.trim().isEmpty
-                            ? 'Required'
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Variant & Year Row
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _variantController,
-                        decoration: const InputDecoration(
-                          labelText: 'Variant',
-                          hintText: 'e.g. VXI, SX',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _yearController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Mfg Year',
-                          hintText: 'e.g. 2021',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Fuel Type Selector
-                Text(
-                  'Fuel Type',
-                  style: AppFonts.body(
-                    fontSize: AppText.caption,
-                    fontWeight: FontWeight.w600,
-                    color: palette.textSecondary,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: FuelType.values.map((fuel) {
-                    final isSelected = _fuelType == fuel;
-                    return ChoiceChip(
-                      label: Text(fuel.displayName),
-                      selected: isSelected,
-                      selectedColor: palette.primary.withValues(alpha: 0.15),
-                      labelStyle: TextStyle(
-                        color: isSelected
-                            ? palette.primary
-                            : palette.textPrimary,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Variant & Year Row
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _variantController,
+                      decoration: const InputDecoration(
+                        labelText: 'Variant',
+                        hintText: 'e.g. VXI, SX',
                       ),
-                      onSelected: (selected) {
-                        if (selected) setState(() => _fuelType = fuel);
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _yearController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Mfg Year',
+                        hintText: 'e.g. 2021',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Fuel Type Selector
+              Text(
+                'Fuel Type',
+                style: AppFonts.body(
+                  fontSize: AppText.caption,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: FuelType.values.map((fuel) {
+                  final isSelected = _fuelType == fuel;
+                  return ChoiceChip(
+                    label: Text(fuel.displayName),
+                    selected: isSelected,
+                    selectedColor: palette.primary.withValues(alpha: 0.15),
+                    labelStyle: TextStyle(
+                      color: isSelected ? palette.primary : palette.textPrimary,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                    onSelected: (selected) {
+                      if (selected) setState(() => _fuelType = fuel);
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+
+              // Current KM Reading & Color
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _kmController,
+                      inputFormatters: const [GroupedDigitsInputFormatter()],
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'KM *',
+                        hintText: 'e.g. 35000',
+                        prefixIcon: Icon(
+                          Icons.speed_rounded,
+                          color: palette.primary,
+                        ),
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'KM is required';
+                        }
+                        final km = parseGroupedInt(val);
+                        if (km == null || km < 0) {
+                          return 'Enter a valid KM reading';
+                        }
+                        return null;
                       },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 14),
-
-                // Current KM Reading & Color
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _kmController,
-                        inputFormatters: const [GroupedDigitsInputFormatter()],
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: 'KM *',
-                          hintText: 'e.g. 35000',
-                          prefixIcon: Icon(
-                            Icons.speed_rounded,
-                            color: palette.primary,
-                          ),
-                        ),
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) {
-                            return 'KM is required';
-                          }
-                          final km = parseGroupedInt(val);
-                          if (km == null || km < 0) {
-                            return 'Enter a valid KM reading';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _colorController,
-                        decoration: const InputDecoration(
-                          labelText: 'Vehicle Color',
-                          hintText: 'e.g. White, Black',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                // Submit Button
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: _saveVehicle,
-                    icon: const Icon(Icons.check_rounded),
-                    label: Text(isEditing ? 'Update Vehicle' : 'Save Vehicle'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _colorController,
+                      decoration: const InputDecoration(
+                        labelText: 'Vehicle Color',
+                        hintText: 'e.g. White, Black',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

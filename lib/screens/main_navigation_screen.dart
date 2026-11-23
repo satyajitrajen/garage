@@ -136,8 +136,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
           },
           items: [
             const _PillNavItem(
-              icon: Icons.home_outlined,
-              selectedIcon: Icons.home_rounded,
+              icon: Icons.space_dashboard_outlined,
+              selectedIcon: Icons.space_dashboard_rounded,
               label: 'Home',
             ),
             _PillNavItem(

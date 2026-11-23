@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/form_surfaces.dart';
 import '../../models/staff.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_dimens.dart';
@@ -145,58 +146,47 @@ class _StaffSalaryScreenState extends State<StaffSalaryScreen> {
   }
 
   void _showAddAdvanceDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) {
+    // Bottom sheet (was a popup). _giveAdvance pops it once saved.
+    showFormSheet<void>(
+      context,
+      title: 'Record salary advance',
+      subtitle:
+          'Advance given to ${widget.staff.name}. It is deducted from '
+          'their monthly salary automatically.',
+      builder: (ctx, _) {
         final palette = ctx.palette;
-        return AlertDialog(
-          title: Text(
-            'Record Salary Advance',
-            style: AppFonts.body(fontWeight: FontWeight.w700),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Advance loan given to ${widget.staff.name}. This will be auto-deducted from monthly salary payout.',
-                  style: AppFonts.body(
-                    fontSize: AppText.caption,
-                    color: palette.textSecondary,
-                  ),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _advanceAmountController,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: 'Amount',
+                prefixIcon: Icon(
+                  Icons.currency_rupee_rounded,
+                  color: palette.primary,
                 ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _advanceAmountController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Advance Amount (₹) *',
-                    prefixIcon: Icon(
-                      Icons.currency_rupee_rounded,
-                      color: palette.primary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _advanceReasonController,
-                  decoration: const InputDecoration(
-                    labelText: 'Reason / Remarks',
-                    hintText: 'e.g. Medical emergency / Festival',
-                    prefixIcon: Icon(Icons.edit_note_rounded),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _advanceReasonController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Reason (optional)',
+                hintText: 'e.g. Medical emergency, festival',
+                prefixIcon: Icon(Icons.edit_note_rounded),
+              ),
             ),
-            ElevatedButton(
+            const SizedBox(height: 16),
+            FormPrimaryButton(
+              label: 'Give advance',
+              icon: Icons.payments_outlined,
               onPressed: _giveAdvance,
-              child: const Text('Give Advance'),
             ),
           ],
         );

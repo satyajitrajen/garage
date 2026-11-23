@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/form_surfaces.dart';
 import '../../models/customer.dart';
 import '../../models/vehicle.dart';
 import '../../providers/garage_provider.dart';
@@ -82,9 +83,9 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
   }
 
   void _openAddVehicleDialog() async {
-    final newVehicle = await showDialog<Vehicle>(
-      context: context,
-      builder: (_) => AddVehicleDialog(customerId: widget.customer.id),
+    final newVehicle = await pushFormPage<Vehicle>(
+      context,
+      AddVehicleDialog(customerId: widget.customer.id),
     );
 
     if (newVehicle != null) {

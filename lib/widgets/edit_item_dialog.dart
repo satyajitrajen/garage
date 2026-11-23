@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/maintenance_item.dart';
+import 'form_surfaces.dart';
 
 /// Lets the user change the price, quantity and discount of a line that is
 /// already selected (e.g. a catalog part whose price differs for this job).
@@ -24,74 +25,84 @@ Future<MaintenanceItem?> showEditItemDialog(
     return null;
   }
 
-  return showDialog<MaintenanceItem>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-      content: Form(
-        key: formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: priceController,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Unit price',
-                prefixText: '₹ ',
-              ),
-              validator: positive,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: qtyController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(labelText: 'Quantity (${item.unit})'),
-              validator: positive,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: discountController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(labelText: 'Discount %'),
-              validator: (v) {
-                final n = double.tryParse(v?.trim() ?? '');
-                if (n == null || n < 0 || n > 100) {
-                  return 'Between 0 and 100';
-                }
-                return null;
-              },
-            ),
-          ],
-        ),
+  void submit(BuildContext ctx) {
+    if (!formKey.currentState!.validate()) return;
+    Navigator.pop(
+      ctx,
+      item.copyWith(
+        unitPrice: double.parse(priceController.text.trim()),
+        quantity: double.parse(qtyController.text.trim()),
+        discountPercent: double.parse(discountController.text.trim()),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (!formKey.currentState!.validate()) return;
-            Navigator.pop(
-              ctx,
-              item.copyWith(
-                unitPrice: double.parse(priceController.text.trim()),
-                quantity: double.parse(qtyController.text.trim()),
-                discountPercent: double.parse(discountController.text.trim()),
+    );
+  }
+
+  const number = TextInputType.numberWithOptions(decimal: true);
+  // Bottom sheet (was a popup): price first, then quantity and discount
+  // side by side, and a full-width Update.
+  return showFormSheet<MaintenanceItem>(
+    context,
+    title: item.name,
+    subtitle: 'Change the price, quantity or discount for this job only.',
+    builder: (ctx, _) => Form(
+      key: formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            controller: priceController,
+            autofocus: true,
+            keyboardType: number,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: 'Unit price',
+              prefixText: '₹ ',
+            ),
+            validator: positive,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: qtyController,
+                  keyboardType: number,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: 'Quantity',
+                    suffixText: item.unit,
+                  ),
+                  validator: positive,
+                ),
               ),
-            );
-          },
-          child: const Text('Update'),
-        ),
-      ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: discountController,
+                  keyboardType: number,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => submit(ctx),
+                  decoration: const InputDecoration(
+                    labelText: 'Discount',
+                    suffixText: '%',
+                  ),
+                  validator: (v) {
+                    final n = double.tryParse(v?.trim() ?? '');
+                    if (n == null || n < 0 || n > 100) {
+                      return 'Between 0 and 100';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FormPrimaryButton(label: 'Update item', onPressed: () => submit(ctx)),
+        ],
+      ),
     ),
   );
 }

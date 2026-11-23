@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/form_surfaces.dart';
+import '../../widgets/whatsapp_icon.dart';
 import '../../models/customer.dart';
 import '../../models/invoice.dart';
 import '../../models/job_card.dart';
@@ -48,9 +50,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
   }
 
   void _addVehicle() async {
-    final newVehicle = await showDialog<Vehicle>(
-      context: context,
-      builder: (_) => AddVehicleDialog(customerId: widget.customer.id),
+    final newVehicle = await pushFormPage<Vehicle>(
+      context,
+      AddVehicleDialog(customerId: widget.customer.id),
     );
 
     if (newVehicle != null) {
@@ -64,12 +66,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
   }
 
   void _editVehicle(Vehicle vehicle) async {
-    final updated = await showDialog<Vehicle>(
-      context: context,
-      builder: (_) => AddVehicleDialog(
-        customerId: widget.customer.id,
-        vehicleToEdit: vehicle,
-      ),
+    final updated = await pushFormPage<Vehicle>(
+      context,
+      AddVehicleDialog(customerId: widget.customer.id, vehicleToEdit: vehicle),
     );
     if (updated != null) {
       if (!mounted) return;
@@ -327,7 +326,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                             ),
                           );
                         },
-                        icon: const Icon(Icons.chat_outlined, size: 18),
+                        icon: const WhatsAppIcon(size: 18),
                         label: const Text('WhatsApp'),
                       ),
                     ),
@@ -557,7 +556,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: palette.primary.withValues(alpha: 0.12),
+                          color: palette.cardAlt,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -565,7 +564,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                           style: AppFonts.body(
                             fontSize: AppText.label,
                             fontWeight: FontWeight.w600,
-                            color: palette.primary,
+                            color: palette.textSecondary,
                           ),
                         ),
                       ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../widgets/whatsapp_icon.dart';
 import '../../models/customer.dart';
 import '../../models/vehicle.dart';
 import '../../providers/garage_provider.dart';
@@ -383,9 +384,9 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                   decoration: InputDecoration(
                     labelText: 'WhatsApp Number',
                     hintText: 'e.g. +91 98765 43210',
-                    prefixIcon: Icon(
-                      Icons.chat_bubble_outline_rounded,
-                      color: palette.paid,
+                    prefixIcon: const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: WhatsAppIcon(color: whatsAppGreenDark),
                     ),
                   ),
                 ),

@@ -4,7 +4,11 @@ import 'package:provider/provider.dart';
 
 import '../../data/api/api_exception.dart';
 import '../../providers/auth_provider.dart';
+import '../../theme/app_fonts.dart';
+import '../../theme/app_palette.dart';
+import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
+import '../../widgets/form_surfaces.dart';
 
 /// Confirms and schedules account deletion (App Store guideline 5.1.1(v)).
 /// The user must enter their password and type DELETE; the account is then
@@ -12,10 +16,9 @@ import '../../utils/error_message.dart';
 Future<void> showDeleteAccountDialog(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
-  final at = await showDialog<DateTime>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => const _DeleteAccountDialog(),
+  final at = await pushFormPage<DateTime>(
+    context,
+    const _DeleteAccountDialog(),
   );
   if (at != null) {
     navigator.popUntil((r) => r.isFirst);
@@ -87,73 +90,116 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final danger = Theme.of(context).colorScheme.error;
+    final palette = context.palette;
     final garage = context.read<AuthProvider>().currentMembership?.garageName;
-    return AlertDialog(
-      title: const Text('Delete your account?'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Your account will be deleted 7 days from now. Until then you can '
-              'sign in and cancel; after that it cannot be undone.\n\n'
-              '• Garages you are the only owner of${garage == null ? '' : ' (such as $garage)'} '
-              'are deleted with all their job cards, bills, customers, expenses and staff records. '
-              'Your team will lose access to them.\n'
-              '• Garages that have another owner keep running without you.\n'
-              '• If you subscribed through the App Store, cancel it in your Apple ID settings; '
-              'deleting the account does not stop Apple billing.',
+    Widget point(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: palette.textSecondary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: AppFonts.body(fontSize: AppText.caption, height: 1.4),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _password,
-              obscureText: true,
-              enabled: !_busy,
-              autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(
-                labelText: 'Password',
-                border: const OutlineInputBorder(),
-                errorText: _error,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _confirm,
-              enabled: !_busy,
-              autocorrect: false,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'Type DELETE to confirm',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _delete(),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: danger),
-          onPressed: _busy || !_confirmed ? null : _delete,
-          child: _busy
-              ? const SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
+    );
+    // Full page (was a long popup): what happens, then password + DELETE,
+    // with the red action pinned at the bottom.
+    return PopScope(
+      canPop: !_busy,
+      child: FormPage(
+        title: 'Delete account',
+        actionLabel: 'Delete my account',
+        actionIcon: Icons.delete_forever_rounded,
+        busy: _busy,
+        onAction: _confirmed ? _delete : null,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: palette.absent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: palette.absent.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.warning_amber_rounded, color: palette.absent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Your account is deleted 7 days from now. Until then you '
+                    'can sign in and cancel; after that it cannot be undone.',
+                    style: AppFonts.body(
+                      fontSize: AppText.caption,
+                      fontWeight: FontWeight.w600,
+                      color: palette.absent,
+                      height: 1.4,
+                    ),
                   ),
-                )
-              : const Text('Delete account'),
-        ),
-      ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          FormSection(
+            title: 'What happens',
+            children: [
+              point(
+                Icons.store_mall_directory_outlined,
+                'Garages you are the only owner of'
+                '${garage == null ? '' : ' (such as $garage)'} are deleted '
+                'with all their job cards, bills, customers, expenses and '
+                'staff records. Your team loses access to them.',
+              ),
+              point(
+                Icons.group_outlined,
+                'Garages that have another owner keep running without you.',
+              ),
+              point(
+                Icons.apple,
+                'If you subscribed through the App Store, cancel it in your '
+                'Apple ID settings; deleting the account does not stop Apple '
+                'billing.',
+              ),
+            ],
+          ),
+          FormSection(
+            title: 'Confirm',
+            children: [
+              TextField(
+                controller: _password,
+                obscureText: true,
+                enabled: !_busy,
+                autofillHints: const [AutofillHints.password],
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  errorText: _error,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _confirm,
+                enabled: !_busy,
+                autocorrect: false,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Type DELETE to confirm',
+                  prefixIcon: Icon(Icons.keyboard_rounded),
+                ),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _delete(),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

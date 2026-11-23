@@ -167,15 +167,27 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           Stack(
             children: [
               GestureDetector(
-                onTap: () => showDialog(
-                  context: context,
-                  builder: (_) => Dialog(
-                    child: InteractiveViewer(
-                      child: Image.memory(
-                        _receiptBytes!,
-                        errorBuilder: (_, _, _) => const Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Text('Preview not available'),
+                // Full-screen, pinch-to-zoom viewer (was a popup).
+                onTap: () => Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute<void>(
+                    fullscreenDialog: true,
+                    builder: (_) => Scaffold(
+                      backgroundColor: Colors.black,
+                      appBar: AppBar(
+                        backgroundColor: Colors.black,
+                        foregroundColor: Colors.white,
+                        title: const Text('Receipt'),
+                      ),
+                      body: Center(
+                        child: InteractiveViewer(
+                          maxScale: 5,
+                          child: Image.memory(
+                            _receiptBytes!,
+                            errorBuilder: (_, _, _) => const Text(
+                              'Preview not available',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ),
                         ),
                       ),
                     ),

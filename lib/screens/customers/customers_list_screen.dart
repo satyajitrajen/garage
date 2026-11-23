@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/whatsapp_icon.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
 import '../../models/customer.dart';
@@ -347,7 +348,7 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         _ContactButton(
-                                          icon: Icons.call_rounded,
+                                          icon: const Icon(Icons.call_rounded),
                                           tooltip: 'Call ${customer.name}',
                                           color: palette.paid,
                                           onTap: () => ContactActions.call(
@@ -357,12 +358,12 @@ class _CustomersListScreenState extends State<CustomersListScreen> {
                                         ),
                                         const SizedBox(width: 6),
                                         _ContactButton(
-                                          icon: Icons.chat_rounded,
+                                          icon: const WhatsAppIcon(),
                                           tooltip: 'WhatsApp ${customer.name}',
-                                          color: const Color(0xFF25D366),
+                                          color: whatsAppGreenDark,
                                           onTap: () => ContactActions.whatsapp(
                                             context,
-                                            customer.phone,
+                                            customer.effectiveWhatsApp,
                                             message: ContactActions.greeting(
                                               customerName: customer.name,
                                               garageName: provider.profile.name,
@@ -395,7 +396,7 @@ class _ContactButton extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final Widget icon;
   final String tooltip;
   final Color color;
   final VoidCallback onTap;
@@ -413,7 +414,12 @@ class _ContactButton extends StatelessWidget {
           child: SizedBox(
             width: 40,
             height: 40,
-            child: Icon(icon, size: 20, color: color),
+            child: Center(
+              child: IconTheme(
+                data: IconThemeData(color: color, size: 20),
+                child: icon,
+              ),
+            ),
           ),
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/form_surfaces.dart';
 import '../../models/invoice.dart';
 import '../../models/payment.dart';
 import '../../providers/auth_provider.dart';
@@ -131,152 +132,117 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
   }
 
   void _showReceiptSuccessDialog(Payment payment, String invoiceNumber) {
-    showDialog(
+    // Bottom sheet receipt (was a centred popup). Not dismissible by drag
+    // or tap-outside: Done also returns to the bill.
+    showModalBottomSheet<void>(
       context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        // Captured inside the builder so the dialog always renders with the
-        // live theme, like the other dialogs in the app.
-        final palette = dialogContext.palette;
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-          ),
-          backgroundColor: palette.card,
-          title: Column(
+      useRootNavigator: true,
+      isDismissible: false,
+      enableDrag: false,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final palette = sheetContext.palette;
+        Widget row(String label, String value, {Color? color}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  // The design-system green badge background stands in for the
-                  // old one-off pastel literal (0xFFDCFCE7).
-                  color: palette.badgeGreenBg,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.check_circle_rounded,
-                  color: palette.paid,
-                  size: 48,
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppFonts.body(
+                    fontSize: AppText.caption,
+                    color: palette.textSecondary,
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
               Text(
-                'Payment Received!',
-                textAlign: TextAlign.center,
+                value,
                 style: AppFonts.body(
+                  fontSize: AppText.body,
                   fontWeight: FontWeight.w700,
-                  fontSize: AppText.headline,
+                  color: color,
                 ),
               ),
             ],
           ),
-          // Scrolls when large text makes the receipt taller than the dialog.
-          content: SingleChildScrollView(
+        );
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    CurrencyFormatter.format(payment.amount),
-                    style: AppFonts.body(
-                      fontSize: AppText.display,
-                      fontWeight: FontWeight.w700,
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: palette.badgeGreenBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.check_circle_rounded,
                       color: palette.paid,
+                      size: 44,
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Paid via ${payment.mode.label}',
-                  style: AppFonts.body(
-                    fontSize: AppText.body,
-                    fontWeight: FontWeight.w600,
-                    color: palette.textSecondary,
-                  ),
-                ),
-                if (payment.transactionRef != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Ref: ${payment.transactionRef}',
-                    style: AppFonts.body(
-                      fontSize: AppText.caption,
-                      color: palette.textMuted,
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 12),
-                const Divider(),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'Bill:',
-                        style: AppFonts.body(
-                          fontSize: AppText.caption,
-                          color: palette.textMuted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        invoiceNumber,
-                        textAlign: TextAlign.end,
-                        style: AppFonts.body(
-                          fontSize: AppText.caption,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(
+                  'Payment received',
+                  textAlign: TextAlign.center,
+                  style: AppFonts.display(
+                    fontSize: AppText.headline,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'Remaining Due:',
-                        style: AppFonts.body(
-                          fontSize: AppText.caption,
-                          color: palette.textMuted,
-                        ),
-                      ),
+                const SizedBox(height: 4),
+                Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      CurrencyFormatter.formatExact(payment.amount),
+                      style: AppFonts.figure(fontSize: 30, color: palette.paid),
                     ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        CurrencyFormatter.format(_remainingDueSnapshot),
-                        textAlign: TextAlign.end,
-                        style: AppFonts.body(
-                          fontSize: AppText.caption,
-                          fontWeight: FontWeight.w700,
-                          color: _remainingDueSnapshot > 0
-                              ? palette.pending
-                              : palette.paid,
-                        ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.cardAlt,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      row('Bill', invoiceNumber),
+                      row('Paid via', payment.mode.label),
+                      if (payment.transactionRef != null)
+                        row('Reference', payment.transactionRef!),
+                      row(
+                        'Remaining due',
+                        CurrencyFormatter.formatExact(_remainingDueSnapshot),
+                        color: _remainingDueSnapshot > 0
+                            ? palette.pending
+                            : palette.paid,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                FormPrimaryButton(
+                  label: 'Done',
+                  onPressed: () {
+                    Navigator.pop(sheetContext); // Close the sheet
+                    Navigator.pop(context, true); // Back to the bill
+                  },
                 ),
               ],
             ),
           ),
-          actions: [
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext); // Close dialog
-                  Navigator.pop(context, true); // Return to invoice preview
-                },
-                child: const Text('Done'),
-              ),
-            ),
-          ],
         );
       },
     );

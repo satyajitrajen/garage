@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
+import '../../widgets/form_surfaces.dart';
 import '../../data/api/api_exception.dart';
 import '../../providers/auth_provider.dart';
 import '../../theme/app_dimens.dart';
@@ -103,12 +104,9 @@ class _MembersScreenState extends State<MembersScreen> {
 
   Future<void> _invite() async {
     final isOwner = context.read<AuthProvider>().isOwner;
-    final request = await showDialog<_MemberFormResult>(
-      context: context,
-      builder: (ctx) => _MemberFormDialog(
-        mode: _MemberFormMode.invite,
-        canInviteOwner: isOwner,
-      ),
+    final request = await pushFormPage<_MemberFormResult>(
+      context,
+      _MemberFormDialog(mode: _MemberFormMode.invite, canInviteOwner: isOwner),
     );
     if (request == null || !mounted) return;
     try {
@@ -127,9 +125,9 @@ class _MembersScreenState extends State<MembersScreen> {
   }
 
   Future<void> _createMember() async {
-    final request = await showDialog<_MemberFormResult>(
-      context: context,
-      builder: (ctx) => const _MemberFormDialog(mode: _MemberFormMode.create),
+    final request = await pushFormPage<_MemberFormResult>(
+      context,
+      const _MemberFormDialog(mode: _MemberFormMode.create),
     );
     if (request == null || !mounted) return;
     try {
@@ -461,9 +459,11 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       );
       return;
     }
-    final password = await showDialog<String>(
-      context: context,
-      builder: (ctx) => const _PasswordDialog(),
+    final password = await showFormSheet<String>(
+      context,
+      title: 'Reset password',
+      subtitle: 'Set a new password for $_name. Share it with them.',
+      builder: (_, _) => const _PasswordDialog(),
     );
     if (password == null || !mounted) return;
     setState(() => _saving = true);
@@ -613,6 +613,7 @@ class _PasswordDialog extends StatefulWidget {
 class _PasswordDialogState extends State<_PasswordDialog> {
   final _password = TextEditingController();
   bool _obscure = true;
+  String? _error;
 
   @override
   void dispose() {
@@ -620,45 +621,48 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     super.dispose();
   }
 
+  void _submit() {
+    final p = _password.text;
+    if (p.length < 8) {
+      setState(() => _error = 'Use at least 8 characters');
+      return;
+    }
+    Navigator.pop(context, p);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Reset password'),
-      content: TextField(
-        controller: _password,
-        obscureText: _obscure,
-        decoration: InputDecoration(
-          labelText: 'New password (min 8)',
-          suffixIcon: IconButton(
-            icon: Icon(
-              _obscure
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
+    // Bottom sheet (was a popup): one field and a full-width action.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _password,
+          obscureText: _obscure,
+          autofocus: true,
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          onSubmitted: (_) => _submit(),
+          decoration: InputDecoration(
+            labelText: 'New password',
+            helperText: 'At least 8 characters',
+            errorText: _error,
+            prefixIcon: const Icon(Icons.lock_outline_rounded),
+            suffixIcon: IconButton(
+              tooltip: _obscure ? 'Show password' : 'Hide password',
+              icon: Icon(
+                _obscure
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+              ),
+              onPressed: () => setState(() => _obscure = !_obscure),
             ),
-            onPressed: () => setState(() => _obscure = !_obscure),
           ),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            final p = _password.text;
-            if (p.length < 8) {
-              showAppSnackBar(
-                context,
-                'Use at least 8 characters',
-                type: SnackBarType.error,
-              );
-              return;
-            }
-            Navigator.pop(context, p);
-          },
-          child: const Text('Reset'),
-        ),
+        const SizedBox(height: 16),
+        FormPrimaryButton(label: 'Reset password', onPressed: _submit),
       ],
     );
   }
@@ -759,29 +763,50 @@ class _MemberFormDialogState extends State<_MemberFormDialog> {
   @override
   Widget build(BuildContext context) {
     final isCreate = widget.mode == _MemberFormMode.create;
-    return AlertDialog(
-      title: Text(isCreate ? 'Create login' : 'Invite member'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final palette = context.palette;
+    final ownerRole = !isCreate && _role == 'owner';
+    // Full-screen form (was a cramped popup with a scrolling checklist):
+    // details, role and permissions as sections; the action is pinned.
+    return FormPage(
+      title: isCreate ? 'Create login' : 'Invite member',
+      subtitle: isCreate
+          ? 'Set their name, email and password now. They can sign in '
+                'straight away.'
+          : 'They get an email with a link to join this garage.',
+      actionLabel: isCreate ? 'Create login' : 'Send invite',
+      actionIcon: isCreate
+          ? Icons.person_add_alt_1_rounded
+          : Icons.send_rounded,
+      onAction: _submit,
+      children: [
+        FormSection(
+          title: 'Details',
           children: [
             if (isCreate) ...[
               TextField(
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Full name'),
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Full name',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
+                ),
               ),
               const SizedBox(height: 12),
             ],
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              textInputAction: isCreate
+                  ? TextInputAction.next
+                  : TextInputAction.done,
               onChanged: (_) {
                 if (_emailError != null) setState(() => _emailError = null);
               },
               decoration: InputDecoration(
                 labelText: 'Email',
+                prefixIcon: const Icon(Icons.alternate_email_rounded),
                 errorText: _emailError,
               ),
             ),
@@ -791,8 +816,11 @@ class _MemberFormDialogState extends State<_MemberFormDialog> {
                 controller: _password,
                 obscureText: _obscure,
                 decoration: InputDecoration(
-                  labelText: 'Password (min 8)',
+                  labelText: 'Password',
+                  helperText: 'At least 8 characters',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
+                    tooltip: _obscure ? 'Show password' : 'Hide password',
                     icon: Icon(
                       _obscure
                           ? Icons.visibility_outlined
@@ -803,57 +831,92 @@ class _MemberFormDialogState extends State<_MemberFormDialog> {
                 ),
               ),
             ],
-            if (!isCreate && widget.canInviteOwner) ...[
-              const SizedBox(height: 12),
+          ],
+        ),
+        if (!isCreate && widget.canInviteOwner)
+          FormSection(
+            title: 'Role',
+            children: [
               SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: const [
-                  ButtonSegment(value: 'staff', label: Text('Staff')),
-                  ButtonSegment(value: 'owner', label: Text('Owner')),
+                  ButtonSegment(
+                    value: 'staff',
+                    icon: Icon(Icons.badge_outlined),
+                    label: Text('Staff'),
+                  ),
+                  ButtonSegment(
+                    value: 'owner',
+                    icon: Icon(Icons.verified_user_outlined),
+                    label: Text('Owner'),
+                  ),
                 ],
                 selected: {_role},
                 onSelectionChanged: (s) => setState(() => _role = s.first),
               ),
-            ],
-            const SizedBox(height: 8),
-            if (!isCreate && _role == 'owner')
+              const SizedBox(height: 8),
               Text(
-                'Owners get full access, including billing and the team.',
-                style: AppFonts.body(fontSize: AppText.caption),
-              )
-            else ...[
-              Text(
-                'Can manage',
+                ownerRole
+                    ? 'Owners get full access, including billing and the team.'
+                    : 'Staff only see what you allow below.',
                 style: AppFonts.body(
-                  fontSize: AppText.caption,
-                  fontWeight: FontWeight.w600,
+                  fontSize: AppText.label,
+                  color: palette.textSecondary,
                 ),
               ),
+            ],
+          ),
+        if (!ownerRole)
+          FormSection(
+            title: 'Can manage',
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_permissions.length} of ${Permissions.all.length} selected',
+                      style: AppFonts.body(
+                        fontSize: AppText.label,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      if (_permissions.length == Permissions.all.length) {
+                        _permissions.clear();
+                      } else {
+                        _permissions.addAll(Permissions.all);
+                      }
+                    }),
+                    child: Text(
+                      _permissions.length == Permissions.all.length
+                          ? 'Clear all'
+                          : 'Select all',
+                    ),
+                  ),
+                ],
+              ),
               for (final p in Permissions.all)
-                CheckboxListTile(
+                SwitchListTile.adaptive(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(Permissions.label(p)),
+                  // Brand red instead of the iOS default green.
+                  activeTrackColor: palette.primary,
+                  title: Text(
+                    Permissions.label(p),
+                    style: AppFonts.body(
+                      fontSize: AppText.body,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   value: _permissions.contains(p),
                   onChanged: (on) => setState(
-                    () => on == true
-                        ? _permissions.add(p)
-                        : _permissions.remove(p),
+                    () => on ? _permissions.add(p) : _permissions.remove(p),
                   ),
                 ),
             ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(isCreate ? 'Create' : 'Send invite'),
-        ),
+          ),
       ],
     );
   }
