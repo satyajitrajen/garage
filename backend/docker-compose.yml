@@ -40,6 +40,8 @@ services:
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
       RAZORPAY_PLAN_MONTHLY: ${RAZORPAY_PLAN_MONTHLY:-}
       RAZORPAY_PLAN_YEARLY: ${RAZORPAY_PLAN_YEARLY:-}
+      PLAN_PRICE_MONTHLY: ${PLAN_PRICE_MONTHLY:-499}
+      PLAN_PRICE_YEARLY: ${PLAN_PRICE_YEARLY:-4990}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/ready"]
       interval: 15s
