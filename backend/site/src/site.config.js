@@ -1,5 +1,5 @@
 // Everything the store listings and legal pages depend on, in one place.
-// Update the store links once the app is published.
+// Store links point at the published App Store and Google Play listings.
 export const site = {
   appName: 'NT Garage',
   company: 'Nexory',
@@ -15,8 +15,8 @@ export const site = {
   },
   // null = not published yet: the badge shows "Coming soon" and is not a link.
   stores: {
-    appStore: null, // e.g. 'https://apps.apple.com/app/id0000000000'
-    playStore: null, // e.g. 'https://play.google.com/store/apps/details?id=com.nexory.garage'
+    appStore: 'https://apps.apple.com/in/app/nt-garage-workshop-manager/id6827033012',
+    playStore: 'https://play.google.com/store/apps/details?id=com.nexory.garage',
   },
   androidPackage: 'com.nexory.garage',
 }
