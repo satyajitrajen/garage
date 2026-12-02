@@ -8,6 +8,11 @@ export const site = {
   policiesUpdated: '8 October 2026',
   trialDays: 14,
   prices: { monthly: 499, yearly: 4990 },
+  // Plan limits enforced by the backend (migrations/0004_billing.sql, plans.limits).
+  limits: {
+    trial: { billsPerMonth: 100, teamLogins: 10 },
+    paid: { billsPerMonth: 2000, teamLogins: 50 },
+  },
   // null = not published yet: the badge shows "Coming soon" and is not a link.
   stores: {
     appStore: null, // e.g. 'https://apps.apple.com/app/id0000000000'

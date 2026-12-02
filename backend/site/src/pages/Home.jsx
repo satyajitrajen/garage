@@ -20,7 +20,7 @@ const billing = [
 
 const faqs = [
   ['Do I need a card to start the trial?', `No. Create your garage and use everything free for ${site.trialDays} days.`],
-  ['Can my staff use it too?', 'Yes. Invite them from Team logins and pick what each person may see and do. There is no extra charge per user.'],
+  ['Can my staff use it too?', `Yes. Invite them from Team logins and pick what each person may see and do. There is no extra charge per user, and a plan includes up to ${site.limits.paid.teamLogins} team logins.`],
   ['Does it work without a GSTIN?', 'Yes. Bills print as plain bills until you add your GSTIN in Garage settings.'],
   ['Can I use it on two phones?', 'Yes. Sign in with the same account and your records stay in sync.'],
 ]
@@ -136,7 +136,7 @@ export default function Home() {
           <br />
           garages of every size
         </h2>
-        <p className="center muted">Every plan includes every feature and all your staff.</p>
+        <p className="center muted">Every plan includes every feature, with no extra charge per team login.</p>
         <div className="tiers">
           <div className="tier">
             <p className="tier-name">Free trial</p>
@@ -147,8 +147,8 @@ export default function Home() {
             </a>
             <ul className="ticks">
               <li>All features</li>
-              <li>Unlimited job cards and bills</li>
-              <li>Invite your team</li>
+              <li>Up to {site.limits.trial.billsPerMonth} bills a month</li>
+              <li>Up to {site.limits.trial.teamLogins} team logins</li>
             </ul>
           </div>
           <div className="tier tier-feature">
@@ -163,9 +163,9 @@ export default function Home() {
               Choose yearly
             </a>
             <ul className="ticks">
-              <li>Everything in the trial</li>
-              <li>GST bills and estimates</li>
-              <li>Payroll and expenses</li>
+              <li>All features</li>
+              <li>Up to {site.limits.paid.billsPerMonth.toLocaleString('en-IN')} bills a month</li>
+              <li>Up to {site.limits.paid.teamLogins} team logins</li>
               <li>Email support</li>
             </ul>
           </div>
@@ -180,8 +180,9 @@ export default function Home() {
               Choose monthly
             </a>
             <ul className="ticks">
-              <li>Everything in the trial</li>
-              <li>Pay month by month</li>
+              <li>All features</li>
+              <li>Up to {site.limits.paid.billsPerMonth.toLocaleString('en-IN')} bills a month</li>
+              <li>Up to {site.limits.paid.teamLogins} team logins</li>
               <li>Email support</li>
             </ul>
           </div>
