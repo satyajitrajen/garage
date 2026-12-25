@@ -3,7 +3,9 @@
 export const site = {
   "url": "https://garage.nexorytechnologies.com",
   "name": "NT Garage",
-  "image": "/logo.png"
+  "image": "/share.png",
+  // Built files to fetch early, by the start of their name: the fonts used at the top of the page.
+  "preload": ["jakarta-400-800-latin-v", "sora-500-800-latin-v"]
 }
 
 const app = {

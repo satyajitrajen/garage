@@ -24,7 +24,7 @@ export default function Layout() {
       </a>
       <header className={pathname === '/' ? 'topbar topbar-over' : 'topbar'}>
         <Link to="/" className="brand" aria-label={`${site.appName} home`}>
-          <img src="/logo.png" alt="" width="54" height="33" />
+          <img src="/logo-216.webp" alt="" width="54" height="33" />
           <span>{site.appName}</span>
         </Link>
         <nav aria-label="Main" className="nav-pill">
@@ -49,7 +49,7 @@ export default function Layout() {
           <div>
             <p className="footer-brand">{site.appName}</p>
             <p className="muted">
-              A {site.company} product. Made for independent workshops in India.
+              A <a href="https://nexorytechnologies.com/">{site.company}</a> product. Made for independent workshops in India.
             </p>
             <p className="muted">
               <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>
