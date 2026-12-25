@@ -14,7 +14,7 @@ const titles = {
 export default function Layout() {
   const { pathname } = useLocation()
   useEffect(() => {
-    document.title = titles[pathname] ?? `Page not found — ${site.appName}`
+    document.title = titles[pathname.replace(/\/+$/, '') || '/'] ?? `Page not found — ${site.appName}`
   }, [pathname])
 
   return (

@@ -54,6 +54,32 @@ func TestSiteServedOutsideAPI(t *testing.T) {
 	}
 }
 
+func TestSitePrerenderedPages(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"index.html": "home", "privacy.html": "privacy page", "404.html": "not here",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := NewRouterWithOrigins(&Server{Config: config.Config{SiteDir: dir}}, nil)
+	for _, c := range []struct {
+		path string
+		code int
+		body string
+	}{
+		{"/", 200, "home"}, {"/privacy", 200, "privacy page"}, {"/privacy/", 200, "privacy page"},
+		{"/nope", 404, "not here"}, {"/../secret", 404, "not here"},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", c.path, nil))
+		if rec.Code != c.code || rec.Body.String() != c.body {
+			t.Fatalf("%s: %d %q, want %d %q", c.path, rec.Code, rec.Body.String(), c.code, c.body)
+		}
+	}
+}
+
 func TestNoSiteDirServesAPIOnly(t *testing.T) {
 	h := NewRouterWithOrigins(&Server{}, nil)
 	rec := httptest.NewRecorder()
