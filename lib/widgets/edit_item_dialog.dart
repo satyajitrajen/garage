@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/maintenance_item.dart';
 import 'form_surfaces.dart';
+import 'gst_widgets.dart';
 
-/// Lets the user change the price, quantity and discount of a line that is
+/// Lets the user change the price, quantity, discount and HSN/SAC code of a line that is
 /// already selected (e.g. a catalog part whose price differs for this job).
 /// Returns the updated item, or null when cancelled.
 Future<MaintenanceItem?> showEditItemDialog(
@@ -17,6 +18,7 @@ Future<MaintenanceItem?> showEditItemDialog(
   final discountController = TextEditingController(
     text: fmt(item.discountPercent),
   );
+  final hsnController = TextEditingController(text: item.hsnCode);
   final formKey = GlobalKey<FormState>();
 
   String? positive(String? v) {
@@ -33,6 +35,7 @@ Future<MaintenanceItem?> showEditItemDialog(
         unitPrice: double.parse(priceController.text.trim()),
         quantity: double.parse(qtyController.text.trim()),
         discountPercent: double.parse(discountController.text.trim()),
+        hsnCode: hsnController.text.trim(),
       ),
     );
   }
@@ -43,7 +46,8 @@ Future<MaintenanceItem?> showEditItemDialog(
   return showFormSheet<MaintenanceItem>(
     context,
     title: item.name,
-    subtitle: 'Change the price, quantity or discount for this job only.',
+    subtitle:
+        'Change the price, quantity, discount or HSN/SAC code for this job only.',
     builder: (ctx, _) => Form(
       key: formKey,
       child: Column(
@@ -99,6 +103,8 @@ Future<MaintenanceItem?> showEditItemDialog(
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          HsnField(controller: hsnController, isLabour: item.isLabour),
           const SizedBox(height: 16),
           FormPrimaryButton(label: 'Update item', onPressed: () => submit(ctx)),
         ],

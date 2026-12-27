@@ -1,3 +1,4 @@
+import '../utils/gst_rules.dart';
 import 'maintenance_item.dart';
 
 enum QuotationStatus { draft, sent, approved, converted, rejected }
@@ -32,6 +33,15 @@ class Quotation {
   /// ([perItemTax] false); newer estimates tax each line at its own rate.
   final double taxPercent;
   final bool perItemTax;
+
+  /// Which tax math applies, see [currentGstRules]. 0 on older documents,
+  /// whose totals must not change.
+  final int gstRules;
+
+  /// Supplied to another state: IGST instead of CGST + SGST. Decided by the
+  /// server, like [placeOfSupply] (a GST state code, or blank).
+  final bool interState;
+  final String placeOfSupply;
   final int validityDays;
   final QuotationStatus status;
   final String? notes;
@@ -48,6 +58,9 @@ class Quotation {
     this.overallDiscount = 0.0,
     this.taxPercent = 18.0,
     this.perItemTax = false,
+    this.gstRules = 0,
+    this.interState = false,
+    this.placeOfSupply = '',
     this.validityDays = 7,
     this.status = QuotationStatus.draft,
     this.notes,
@@ -58,26 +71,26 @@ class Quotation {
            validUntil ??
            (createdAt ?? DateTime.now()).add(Duration(days: validityDays));
 
-  double get partsSubtotal => items
-      .where((item) => !item.isLabour)
-      .fold(0.0, (sum, item) => sum + item.taxableAmount);
+  late final GstTotals _totals = GstTotals(
+    items: items,
+    discount: overallDiscount,
+    taxPercent: taxPercent,
+    perItemTax: perItemTax,
+    gstRules: gstRules,
+    interState: interState,
+    placeOfSupply: placeOfSupply,
+  );
 
-  double get labourSubtotal => items
-      .where((item) => item.isLabour)
-      .fold(0.0, (sum, item) => sum + item.taxableAmount);
-
+  double get partsSubtotal => _totals.parts;
+  double get labourSubtotal => _totals.labour;
   double get grossSubtotal => partsSubtotal + labourSubtotal;
-  double get discountedAmount =>
-      (grossSubtotal - overallDiscount).clamp(0, double.infinity);
+  double get discountedAmount => _totals.taxable;
 
-  /// GST per rate (rate → tax amount); see [Invoice.taxBreakdown].
-  Map<double, double> get taxBreakdown => perItemTax
-      ? perItemTaxBreakdown(items, grossSubtotal, discountedAmount)
-      : {if (taxPercent > 0) taxPercent: discountedAmount * taxPercent / 100};
-
-  double get totalTaxAmount =>
-      taxBreakdown.values.fold(0.0, (sum, tax) => sum + tax);
-  double get grandTotal => discountedAmount + totalTaxAmount;
+  /// Same meaning as on an invoice.
+  Map<double, double> get taxBreakdown => _totals.tax;
+  List<TaxLine> get taxLines => _totals.lines;
+  double get totalTaxAmount => _totals.totalTax;
+  double get grandTotal => _totals.grand;
 
   Quotation copyWith({
     String? id,
@@ -89,6 +102,9 @@ class Quotation {
     double? overallDiscount,
     double? taxPercent,
     bool? perItemTax,
+    int? gstRules,
+    bool? interState,
+    String? placeOfSupply,
     int? validityDays,
     QuotationStatus? status,
     String? notes,
@@ -105,6 +121,9 @@ class Quotation {
       overallDiscount: overallDiscount ?? this.overallDiscount,
       taxPercent: taxPercent ?? this.taxPercent,
       perItemTax: perItemTax ?? this.perItemTax,
+      gstRules: gstRules ?? this.gstRules,
+      interState: interState ?? this.interState,
+      placeOfSupply: placeOfSupply ?? this.placeOfSupply,
       validityDays: validityDays ?? this.validityDays,
       status: status ?? this.status,
       notes: notes ?? this.notes,

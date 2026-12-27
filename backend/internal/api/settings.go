@@ -3,7 +3,6 @@ package api
 import (
 	"errors"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"garage-backend/internal/auth"
@@ -42,6 +41,7 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 		InvoiceNotes             *string         `json:"invoice_notes"`
 		InvoiceTerms             *string         `json:"invoice_terms"`
 		DefaultReceivedBy        *string         `json:"default_received_by"`
+		CompositionScheme        *bool           `json:"composition_scheme"`
 	}
 	if !httputil.Decode(w, r, &patch) {
 		return
@@ -78,7 +78,7 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 		// Same GSTIN rule as the app: blank, or 15 characters in the GST
 		// format (2-digit state, PAN, entity, Z, check).
 		patch.Profile.GSTIN = strings.ToUpper(strings.TrimSpace(patch.Profile.GSTIN))
-		if patch.Profile.GSTIN != "" && !gstinPattern.MatchString(patch.Profile.GSTIN) {
+		if patch.Profile.GSTIN != "" && !models.ValidGSTIN(patch.Profile.GSTIN) {
 			httputil.Error(w, 400, "invalid_request", "gstin must be a valid 15-character GSTIN")
 			return
 		}
@@ -112,6 +112,10 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 		current.DefaultReceivedBy = *patch.DefaultReceivedBy
 	}
 
+	if patch.CompositionScheme != nil {
+		current.CompositionScheme = *patch.CompositionScheme
+	}
+
 	if err := s.Store.UpdateSettings(r.Context(), current); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			httputil.Error(w, 404, "not_found", "garage not found")
@@ -122,5 +126,3 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	httputil.JSON(w, 200, current)
 }
-
-var gstinPattern = regexp.MustCompile(`^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`)

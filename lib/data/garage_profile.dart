@@ -8,6 +8,7 @@ class GarageProfile {
     required this.email,
     required this.gstin,
     required this.upiId,
+    this.compositionScheme = false,
   });
 
   final String name;
@@ -18,4 +19,9 @@ class GarageProfile {
   final String email;
   final String gstin;
   final String upiId;
+
+  /// Pays GST under the composition scheme, so it can't charge it on bills.
+  final bool compositionScheme;
+
+  bool get chargesGst => gstin.trim().isNotEmpty && !compositionScheme;
 }

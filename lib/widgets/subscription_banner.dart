@@ -26,6 +26,9 @@ class SubscriptionBanner extends StatefulWidget {
 
   static const int urgentTrialDays = 3;
 
+  /// The end of the free period is announced 30 days ahead, as promised.
+  static const int freeNoticeDays = 30;
+
   @override
   State<SubscriptionBanner> createState() => _SubscriptionBannerState();
 }
@@ -74,7 +77,13 @@ class _SubscriptionBannerState extends State<SubscriptionBanner> {
       )?.toLocal();
       if (end != null) daysLeft = AppDateFormatter.daysUntil(end);
     }
-    final text = urgent
+    final open = status == 'trialing' && b['free_open'] == true;
+    final free = status == 'trialing' ? freeUntil(b) : null;
+    final text = open
+        ? 'NT Garage is free. Nothing to pay.'
+        : free != null && daysLeft != null && daysLeft >= 0
+        ? 'NT Garage is free until ${AppDateFormatter.formatDate(free)}. After that, choose a plan to keep adding records.'
+        : urgent
         ? 'Subscription ${subscriptionStatusLabel(status).toLowerCase()} — renew to keep adding records.'
         : daysLeft == null
         ? 'Trial period — subscribe to keep full access.'
@@ -85,7 +94,11 @@ class _SubscriptionBannerState extends State<SubscriptionBanner> {
         : 'Trial: $daysLeft day${daysLeft == 1 ? '' : 's'} left.';
     // Palette slots in both themes: urgent (past-due/cancelled/suspended) is
     // red, trial is amber.
-    final bg = urgent ? palette.absent : palette.pending;
+    final bg = urgent
+        ? palette.absent
+        : open || free != null
+        ? palette.paid
+        : palette.pending;
     void openBilling() => Navigator.of(
       context,
       rootNavigator: true,
@@ -93,10 +106,19 @@ class _SubscriptionBannerState extends State<SubscriptionBanner> {
 
     final needsAction =
         urgent ||
-        (daysLeft != null && daysLeft <= SubscriptionBanner.urgentTrialDays);
+        (!open &&
+            daysLeft != null &&
+            daysLeft <=
+                (free == null
+                    ? SubscriptionBanner.urgentTrialDays
+                    : SubscriptionBanner.freeNoticeDays));
 
     if (widget.compact) {
-      final label = urgent
+      final label = open
+          ? 'Free'
+          : free != null && daysLeft != null && daysLeft >= 0
+          ? 'Free till ${AppDateFormatter.formatShortDate(free)}'
+          : urgent
           ? 'Renew'
           : daysLeft == null
           ? 'Trial'

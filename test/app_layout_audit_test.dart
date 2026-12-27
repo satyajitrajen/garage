@@ -272,7 +272,7 @@ class _AuditAuth extends AuthProvider {
   Future<Map<String, dynamic>> startCheckout({required String plan}) async =>
       {'configured': false, 'message': 'Offline audit checkout', 'plan': plan};
   @override
-  Future<void> cancelBilling() async {}
+  Future<DateTime?> cancelBilling() async => null;
   @override
   Future<void> logout() async {}
   @override

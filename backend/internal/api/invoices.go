@@ -123,6 +123,10 @@ func (s *Server) createInvoice(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if rc := s.applyInvoiceGST(r.Context(), garageID, &inv); rc.status != 0 {
+		httputil.Error(w, rc.status, rc.code, rc.message)
+		return
+	}
 	created, err := s.Store.CreateInvoice(r.Context(), garageID, inv)
 	if errors.Is(err, store.ErrDuplicate) {
 		httputil.Error(w, 409, "conflict", "bill number already exists, please save again")
@@ -186,6 +190,21 @@ func (s *Server) updateInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	if inv.DiscountAmount > itemsGross(inv.Items)+0.001 {
 		httputil.Error(w, 400, "invalid_request", "discountAmount cannot exceed the item total")
+		return
+	}
+	// An issued bill keeps the tax rules it was made with.
+	stored, err := s.Store.InvoiceByID(r.Context(), garageID, inv.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		httputil.Error(w, 404, "not_found", "invoice not found")
+		return
+	}
+	if err != nil {
+		httputil.Error(w, 500, "internal", "could not load invoice")
+		return
+	}
+	inv.GSTRules = stored.GSTRules
+	if rc := s.applyInvoiceGST(r.Context(), garageID, &inv); rc.status != 0 {
+		httputil.Error(w, rc.status, rc.code, rc.message)
 		return
 	}
 	updated, err := s.Store.UpdateInvoice(r.Context(), garageID, inv)

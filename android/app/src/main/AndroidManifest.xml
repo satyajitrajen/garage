@@ -27,6 +27,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Lends a bill's PDF to WhatsApp; see MainActivity. -->
+        <provider
+            android:name=".BillFileProvider"
+            android:authorities="${applicationId}.bills"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/bill_file_paths" />
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -43,6 +53,9 @@
          dialing, and the Android CustomTabs service. Without these, calls
          and links silently fail. See the url_launcher README, "Configuration". -->
     <queries>
+        <!-- MainActivity checks which WhatsApp is installed. -->
+        <package android:name="com.whatsapp"/>
+        <package android:name="com.whatsapp.w4b"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

@@ -15,4 +15,7 @@ type MaintenanceItem struct {
 	PartNumber      *string `json:"partNumber"`
 	Notes           *string `json:"notes"`
 	AssignedStaffID *string `json:"assignedStaffId"`
+	// HSNCode is the HSN (part) or SAC (labour) code. nil means the client
+	// didn't send one; "" clears it.
+	HSNCode *string `json:"hsnCode"`
 }

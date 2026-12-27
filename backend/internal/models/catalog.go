@@ -12,5 +12,6 @@ type CatalogItem struct {
 	IsLabour   bool      `json:"isLabour"`
 	PartNumber *string   `json:"partNumber"`
 	Notes      *string   `json:"notes"`
+	HSNCode    *string   `json:"hsnCode"`
 	CreatedAt  time.Time `json:"createdAt"`
 }

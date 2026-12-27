@@ -287,10 +287,25 @@ func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("account deletion scheduled", "user", userID, "at", when)
+	// Stop charges now: a renewal in the days before deletion would be for
+	// nothing. The purger tries again if Razorpay does not answer.
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
+	defer cancel()
+	stopped, err := s.stopChargesForDeletion(stopCtx, userID)
+	billing := ""
+	if stopped {
+		billing = "Your NT Garage subscription is cancelled and you will not be charged again. " +
+			"If you keep your account, you can use the days you already paid for and subscribe again after that.\n\n"
+	}
+	if err != nil {
+		slog.Error("charges not stopped yet for account deletion, will retry", "user", userID, "err", err)
+		billing = "We could not cancel your NT Garage subscription yet. We keep trying, " +
+			"and your account is only deleted once the subscription has ended.\n\n"
+	}
 	date := when.Format("2 Jan 2006")
 	_ = s.Mail.Send(user.Email, "Your NT Garage account will be deleted on "+date,
 		"You asked us to delete your NT Garage account. It will be permanently deleted on "+date+
-			", together with any garage you are the only owner of.\n\n"+
+			", together with any garage you are the only owner of.\n\n"+billing+
 			"Changed your mind? Sign in to the app before then and tap Cancel deletion.")
 	httputil.JSON(w, 200, map[string]any{"status": "scheduled", "deletion_scheduled_at": when})
 }
@@ -308,8 +323,22 @@ func (s *Server) cancelDeleteMe(w http.ResponseWriter, r *http.Request) {
 }
 
 // PurgeDueAccounts deletes every account whose grace period has ended and
-// returns how many were deleted. Errors are logged per user, never fatal.
+// returns how many were deleted. An account waits while Razorpay has not
+// confirmed that its garages' subscriptions are over. Errors are logged per user, never fatal.
 func (s *Server) PurgeDueAccounts(ctx context.Context) int {
+	// Charges that could not be stopped when deletion was requested.
+	pending, err := s.Store.PendingAccountDeletions(ctx)
+	if err != nil {
+		slog.Error("list pending account deletions failed", "err", err)
+		return 0
+	}
+	charging := map[string]bool{}
+	for _, id := range pending {
+		if _, err := s.stopChargesForDeletion(ctx, id); err != nil {
+			charging[id] = true
+			slog.Error("charges not stopped for account deletion, will retry", "user", id, "err", err)
+		}
+	}
 	ids, err := s.Store.DueAccountDeletions(ctx, time.Now())
 	if err != nil {
 		slog.Error("list due account deletions failed", "err", err)
@@ -317,6 +346,10 @@ func (s *Server) PurgeDueAccounts(ctx context.Context) int {
 	}
 	n := 0
 	for _, id := range ids {
+		// Without the garage nobody could find or stop its subscription.
+		if charging[id] {
+			continue
+		}
 		garages, err := s.Store.DeleteUserAccount(ctx, id)
 		if errors.Is(err, store.ErrNotFound) {
 			continue

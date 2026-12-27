@@ -37,6 +37,9 @@ const webhookSecret = "test-razorpay-webhook-secret"
 
 var ctx = context.Background()
 var pool *pgxpool.Pool
+
+// apiStore is the store the test server uses.
+var apiStore *store.Store
 var ts *httptest.Server
 
 func TestMain(m *testing.M) {
@@ -84,8 +87,9 @@ func runTests(m *testing.M) int {
 	}
 	defer pool.Close()
 
+	apiStore = store.New(pool)
 	ts = httptest.NewServer(api.NewRouter(&api.Server{
-		Store:  store.New(pool),
+		Store:  apiStore,
 		Issuer: auth.NewTokenIssuer("test-secret-16-chars"),
 		Config: config.Config{RazorpayWebhookSecret: webhookSecret},
 	}))
@@ -186,6 +190,13 @@ type authResponse struct {
 // the handler's verification).
 func postWebhook(t *testing.T, body any) (int, []byte) {
 	t.Helper()
+	return postWebhookEvent(t, "", body)
+}
+
+// postWebhookEvent is postWebhook with the event ID in X-Razorpay-Event-Id,
+// which is where Razorpay really sends it.
+func postWebhookEvent(t *testing.T, eventID string, body any) (int, []byte) {
+	t.Helper()
 	raw, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
@@ -198,6 +209,9 @@ func postWebhook(t *testing.T, body any) (int, []byte) {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Razorpay-Signature", hex.EncodeToString(mac.Sum(nil)))
+	if eventID != "" {
+		req.Header.Set("X-Razorpay-Event-Id", eventID)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

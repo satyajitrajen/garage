@@ -1,3 +1,5 @@
+import { freeOpen, freeUntilText } from '../site.config.js'
+
 // Phone mockups showing real NT Garage screens, drawn in HTML so they stay
 // sharp at any size and match the app's numbers.
 
@@ -23,7 +25,7 @@ export function HomeScreen() {
       <div className="ps">
         <p className="ps-garage">Demo Auto Works</p>
         <p className="ps-muted">Thu, 08 Oct</p>
-        <div className="ps-trial">Trial: 14 days left</div>
+        <div className="ps-trial">{freeOpen ? 'Free. Nothing to pay.' : freeUntilText ? `Free until ${freeUntilText}` : 'Trial: 14 days left'}</div>
         <div className="ps-card" style={{ marginBottom: 8, padding: '10px 12px' }}>
           <span className="ps-muted ps-block">Customer</span>
           <b>Select customer</b>

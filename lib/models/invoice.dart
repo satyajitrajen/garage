@@ -1,3 +1,4 @@
+import '../utils/gst_rules.dart';
 import 'maintenance_item.dart';
 import 'payment.dart';
 
@@ -32,12 +33,25 @@ class Invoice {
   /// ([perItemTax] false); newer invoices tax each line at its own rate.
   final double taxPercent;
   final bool perItemTax;
+
+  /// Which tax math applies, see [currentGstRules]. 0 on older documents,
+  /// whose totals must not change.
+  final int gstRules;
+
+  /// Supplied to another state: IGST instead of CGST + SGST. Decided by the
+  /// server, like [placeOfSupply] (a GST state code, or blank).
+  final bool interState;
+  final String placeOfSupply;
   final List<Payment> payments;
   final DateTime invoiceDate;
   final DateTime? dueDate;
   final DateTime? cancelledAt;
   final String? notes;
   final String? termsAndConditions;
+
+  /// Opens the public page of this invoice, see `billLink`. Assigned by the
+  /// server; null in mock mode and with servers that don't have the page yet.
+  final String? shareToken;
 
   Invoice({
     required this.id,
@@ -50,38 +64,42 @@ class Invoice {
     this.discountAmount = 0.0,
     this.taxPercent = 18.0,
     this.perItemTax = false,
+    this.gstRules = 0,
+    this.interState = false,
+    this.placeOfSupply = '',
     List<Payment>? payments,
     DateTime? invoiceDate,
     this.dueDate,
     this.cancelledAt,
     this.notes,
     this.termsAndConditions,
+    this.shareToken,
   }) : payments = payments ?? [],
        invoiceDate = invoiceDate ?? DateTime.now();
 
-  double get partsSubtotal => items
-      .where((item) => !item.isLabour)
-      .fold(0.0, (sum, item) => sum + item.taxableAmount);
+  late final GstTotals _totals = GstTotals(
+    items: items,
+    discount: discountAmount,
+    taxPercent: taxPercent,
+    perItemTax: perItemTax,
+    gstRules: gstRules,
+    interState: interState,
+    placeOfSupply: placeOfSupply,
+  );
 
-  double get labourSubtotal => items
-      .where((item) => item.isLabour)
-      .fold(0.0, (sum, item) => sum + item.taxableAmount);
-
+  double get partsSubtotal => _totals.parts;
+  double get labourSubtotal => _totals.labour;
   double get grossSubtotal => partsSubtotal + labourSubtotal;
-  double get taxableSubtotal =>
-      (grossSubtotal - discountAmount).clamp(0, double.infinity);
+  double get taxableSubtotal => _totals.taxable;
 
-  /// GST per rate (rate → tax amount), after the document discount is spread
+  /// Tax per GST rate (rate → amount), after the document discount is spread
   /// pro-rata across lines. Legacy invoices have a single entry.
-  Map<double, double> get taxBreakdown => perItemTax
-      ? perItemTaxBreakdown(items, grossSubtotal, taxableSubtotal)
-      : {if (taxPercent > 0) taxPercent: taxableSubtotal * taxPercent / 100};
+  Map<double, double> get taxBreakdown => _totals.tax;
 
-  double get totalTaxAmount =>
-      taxBreakdown.values.fold(0.0, (sum, tax) => sum + tax);
-  double get cgstAmount => totalTaxAmount / 2;
-  double get sgstAmount => totalTaxAmount / 2;
-  double get grandTotal => taxableSubtotal + totalTaxAmount;
+  /// The taxes as printed on the bill: CGST + SGST, or IGST.
+  List<TaxLine> get taxLines => _totals.lines;
+  double get totalTaxAmount => _totals.totalTax;
+  double get grandTotal => _totals.grand;
 
   double get totalPaidAmount => payments.fold(0.0, (sum, p) => sum + p.amount);
 
@@ -131,6 +149,9 @@ class Invoice {
     double? discountAmount,
     double? taxPercent,
     bool? perItemTax,
+    int? gstRules,
+    bool? interState,
+    String? placeOfSupply,
     List<Payment>? payments,
     DateTime? invoiceDate,
     DateTime? dueDate,
@@ -152,6 +173,9 @@ class Invoice {
       discountAmount: discountAmount ?? this.discountAmount,
       taxPercent: taxPercent ?? this.taxPercent,
       perItemTax: perItemTax ?? this.perItemTax,
+      gstRules: gstRules ?? this.gstRules,
+      interState: interState ?? this.interState,
+      placeOfSupply: placeOfSupply ?? this.placeOfSupply,
       payments: payments ?? this.payments,
       invoiceDate: invoiceDate ?? this.invoiceDate,
       dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
@@ -160,6 +184,7 @@ class Invoice {
       termsAndConditions: clearTerms
           ? null
           : (termsAndConditions ?? this.termsAndConditions),
+      shareToken: shareToken,
     );
   }
 }

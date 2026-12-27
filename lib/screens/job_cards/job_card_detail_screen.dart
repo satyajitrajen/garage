@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/gst_widgets.dart';
 import '../../widgets/whatsapp_icon.dart';
 import '../../models/job_card.dart';
 import '../../models/maintenance_item.dart';
@@ -1033,6 +1034,13 @@ class _JobCardDetailScreenState extends State<JobCardDetailScreen> {
                         ),
                       ],
                     ),
+                    if (!provider.invoices.any(
+                      (i) => i.jobCardId == jobCard.id,
+                    ))
+                      GstWarnings(
+                        items: jobCard.items,
+                        customer: provider.getCustomerById(jobCard.customerId),
+                      ),
                   ],
                 ],
               ),

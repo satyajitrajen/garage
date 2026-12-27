@@ -107,6 +107,27 @@ func (s *Store) UpdateSubscriptionStatus(ctx context.Context, garageID, status, 
 	return tx.Commit(ctx)
 }
 
+// CancelSubscription marks the garage cancelled. accessUntil is the end of the
+// period it already paid for, nil when nothing is paid; Writable allows work
+// until then.
+func (s *Store) CancelSubscription(ctx context.Context, garageID string, accessUntil *time.Time) error {
+	if _, err := s.Pool.Exec(ctx,
+		`UPDATE subscriptions SET current_period_end=$2 WHERE garage_id=$1`, garageID, accessUntil); err != nil {
+		return mapPGError(err)
+	}
+	return s.UpdateSubscriptionStatus(ctx, garageID, "cancelled", "", "")
+}
+
+// PaidUntil returns when a cancelled Razorpay subscription's paid period ends,
+// or nil when no paid time is left. Apple's own status already covers this.
+func (s Subscription) PaidUntil() *time.Time {
+	if s.Status != "cancelled" || s.Provider != "razorpay" ||
+		s.CurrentPeriodEnd == nil || !time.Now().Before(*s.CurrentPeriodEnd) {
+		return nil
+	}
+	return s.CurrentPeriodEnd
+}
+
 // RecordSubscriptionEvent inserts the provider event. The bool is false when
 // event_id was already stored, so a replay does not apply a second time.
 func (s *Store) RecordSubscriptionEvent(ctx context.Context, garageID, provider, eventID, typ, payload string) (bool, error) {
@@ -187,6 +208,47 @@ func (s *Store) SubscriptionStatusChangedAt(ctx context.Context, garageID string
 	return at, mapPGError(err)
 }
 
+// UnlinkTrialSubscription forgets a checkout that was never paid, so that the
+// garage can start a new one.
+func (s *Store) UnlinkTrialSubscription(ctx context.Context, garageID, providerSubID string) error {
+	_, err := s.Pool.Exec(ctx,
+		`UPDATE subscriptions SET provider_subscription_id=NULL, plan_code='trial'
+		 WHERE garage_id=$1 AND provider_subscription_id=$2 AND provider='razorpay' AND status='trialing'`,
+		garageID, providerSubID)
+	return mapPGError(err)
+}
+
+// RazorpaySubscriptionsOwnedOnlyBy lists the Razorpay subscriptions of the
+// garages that DeleteUserAccount removes together with this user.
+func (s *Store) RazorpaySubscriptionsOwnedOnlyBy(ctx context.Context, userID string) ([]Subscription, error) {
+	rows, err := s.Pool.Query(ctx,
+		`SELECT `+subSelect+` FROM subscriptions
+		 WHERE provider='razorpay' AND COALESCE(provider_subscription_id,'') <> ''
+		   AND garage_id IN (`+garagesOwnedOnlyBy+`)`, userID)
+	if err != nil {
+		return nil, mapPGError(err)
+	}
+	defer rows.Close()
+	var subs []Subscription
+	for rows.Next() {
+		sub, err := scanSubscription(rows)
+		if err != nil {
+			return nil, err
+		}
+		subs = append(subs, sub)
+	}
+	return subs, rows.Err()
+}
+
+// GarageExists reports whether the garage is still there. An id that is not a
+// valid garage id does not exist.
+func (s *Store) GarageExists(ctx context.Context, garageID string) (bool, error) {
+	var ok bool
+	err := s.Pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM garages WHERE id::text = lower($1))`, garageID).Scan(&ok)
+	return ok, mapPGError(err)
+}
+
 // SetProviderSubscription records the Razorpay subscription created at
 // checkout so later payment.* webhooks can resolve the garage. Status is
 // left alone: activation only ever arrives via a signed webhook.
@@ -194,7 +256,8 @@ func (s *Store) SubscriptionStatusChangedAt(ctx context.Context, garageID string
 // provider id is left in place so checkout cannot detach App Store billing.
 func (s *Store) SetProviderSubscription(ctx context.Context, garageID, providerSubID, planCode string) error {
 	tag, err := s.Pool.Exec(ctx,
-		`UPDATE subscriptions SET provider='razorpay', provider_subscription_id=$2, plan_code=$3
+		`UPDATE subscriptions SET provider='razorpay', provider_subscription_id=$2, plan_code=$3,
+		 current_period_end=CASE WHEN provider='razorpay' THEN current_period_end END
 		 WHERE garage_id=$1
 		   AND (COALESCE(provider_subscription_id, '') = ''
 		        OR provider_subscription_id = $2

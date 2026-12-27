@@ -11,6 +11,8 @@ import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/payment_mode_display.dart';
+import '../../utils/send_bill.dart';
+import '../../widgets/whatsapp_icon.dart';
 import '../../theme/app_text.dart';
 import '../../utils/error_message.dart';
 
@@ -131,7 +133,32 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
     _showReceiptSuccessDialog(payment, invoice.invoiceNumber);
   }
 
+  /// Sends the updated bill, then goes back to it like Done does. The sheet is
+  /// closed first because it would cover any message shown meanwhile.
+  Future<void> _sendReceipt(Payment payment, {required bool onWhatsApp}) async {
+    final invoice = context.read<GarageProvider>().getInvoiceById(
+      widget.invoice.id,
+    );
+    setState(() => _isSaving = true);
+    try {
+      if (invoice != null) {
+        await sendBill(
+          context,
+          onWhatsApp ? BillAction.whatsapp : BillAction.share,
+          invoice,
+          received: payment,
+        );
+      }
+    } finally {
+      if (mounted) Navigator.pop(context, true);
+    }
+  }
+
   void _showReceiptSuccessDialog(Payment payment, String invoiceNumber) {
+    final customer = context.read<GarageProvider>().getCustomerById(
+      widget.invoice.customerId,
+    );
+    final hasWhatsApp = customer?.effectiveWhatsApp.trim().isNotEmpty ?? false;
     // Bottom sheet receipt (was a centred popup). Not dismissible by drag
     // or tap-outside: Done also returns to the bill.
     showModalBottomSheet<void>(
@@ -233,6 +260,27 @@ class _PaymentCollectionScreenState extends State<PaymentCollectionScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    _sendReceipt(payment, onWhatsApp: hasWhatsApp);
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    foregroundColor: hasWhatsApp ? whatsAppGreenDark : null,
+                    side: hasWhatsApp
+                        ? const BorderSide(color: whatsAppGreen)
+                        : null,
+                  ),
+                  icon: hasWhatsApp
+                      ? const WhatsAppIcon(size: 18)
+                      : const Icon(Icons.ios_share_rounded, size: 18),
+                  label: Text(
+                    hasWhatsApp ? 'Send receipt on WhatsApp' : 'Share receipt',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: 10),
                 FormPrimaryButton(
                   label: 'Done',
                   onPressed: () {

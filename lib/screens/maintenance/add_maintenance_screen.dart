@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../widgets/gst_widgets.dart';
 import '../../data/api/api_exception.dart';
 import '../../models/maintenance_item.dart';
 import '../../providers/garage_provider.dart';
@@ -43,6 +44,8 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
   final _customQtyController = TextEditingController(text: '1');
   final _customUnitController = TextEditingController(text: 'Pcs');
   final _customDiscountController = TextEditingController(text: '0');
+  final _customHsnController = TextEditingController();
+  final _customHsnKey = GlobalKey<FormFieldState<String>>();
   ItemCategory _customCategory = ItemCategory.sparePart;
   bool _customIsLabour = false;
   bool _customSaveToCatalog = false;
@@ -67,6 +70,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
     _customQtyController.dispose();
     _customUnitController.dispose();
     _customDiscountController.dispose();
+    _customHsnController.dispose();
     super.dispose();
   }
 
@@ -82,19 +86,14 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
       });
     } else {
       setState(() {
-        // No GSTIN → the garage can't charge GST, whatever rate the price
+        // No GSTIN, or the composition scheme → the garage can't charge GST, whatever rate the price
         // list item was saved with.
-        final noGstin = context
-            .read<GarageProvider>()
-            .profile
-            .gstin
-            .trim()
-            .isEmpty;
+        final chargesGst = context.read<GarageProvider>().profile.chargesGst;
         _currentItems.add(
           item.copyWith(
             id: const Uuid().v4(),
             quantity: 1,
-            taxPercent: noGstin ? 0 : null,
+            taxPercent: chargesGst ? null : 0,
           ),
         );
       });
@@ -145,6 +144,10 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
       return;
     }
 
+    // The message shows under the field.
+    if (!(_customHsnKey.currentState?.validate() ?? true)) return;
+    final hsn = _customHsnController.text.trim();
+
     final newItem = MaintenanceItem(
       id: const Uuid().v4(),
       name: _customNameController.text.trim(),
@@ -159,6 +162,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
           _customTaxPercent ??
           context.read<GarageProvider>().defaultBillTaxPercent,
       isLabour: _customIsLabour || _customCategory == ItemCategory.labour,
+      hsnCode: hsn.isEmpty ? null : hsn,
     );
 
     setState(() {
@@ -170,6 +174,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
     _customPriceController.clear();
     _customQtyController.text = '1';
     _customDiscountController.text = '0';
+    _customHsnController.clear();
 
     Navigator.pop(context); // Close bottom sheet
     showAppSnackBar(context, 'Custom item added!', type: SnackBarType.success);
@@ -190,6 +195,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
           taxPercent: item.taxPercent,
           unit: item.unit,
           isLabour: item.isLabour,
+          hsnCode: item.hsnCode,
         ),
       );
     } catch (e) {
@@ -394,57 +400,67 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen>
                       }).toList(),
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      'GST rate',
-                      style: AppFonts.body(
-                        fontSize: AppText.caption,
-                        fontWeight: FontWeight.w600,
+                    if (context.read<GarageProvider>().profile.chargesGst) ...[
+                      Text(
+                        'GST rate',
+                        style: AppFonts.body(
+                          fontSize: AppText.caption,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Builder(
-                      builder: (context) {
-                        final config = context.read<GarageProvider>().config;
-                        final selectedRate =
-                            _customTaxPercent ??
-                            context
-                                .read<GarageProvider>()
-                                .defaultBillTaxPercent;
-                        final rates =
-                            config.taxPercentOptions.contains(selectedRate)
-                            ? config.taxPercentOptions
-                            : [selectedRate, ...config.taxPercentOptions];
-                        return Wrap(
-                          spacing: 8,
-                          children: rates.map((rate) {
-                            final isSelected = rate == selectedRate;
-                            return ChoiceChip(
-                              label: Text(
-                                '${rate.toStringAsFixed(rate == rate.roundToDouble() ? 0 : 1)}%',
-                              ),
-                              selected: isSelected,
-                              selectedColor: palette.primary.withValues(
-                                alpha: 0.15,
-                              ),
-                              labelStyle: TextStyle(
-                                color: isSelected
-                                    ? palette.primary
-                                    : palette.textPrimary,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                              checkmarkColor: palette.primary,
-                              onSelected: (selected) {
-                                if (selected) {
-                                  setSheetState(() => _customTaxPercent = rate);
-                                }
-                              },
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
+                      const SizedBox(height: 6),
+                      Builder(
+                        builder: (context) {
+                          final config = context.read<GarageProvider>().config;
+                          final selectedRate =
+                              _customTaxPercent ??
+                              context
+                                  .read<GarageProvider>()
+                                  .defaultBillTaxPercent;
+                          final rates =
+                              config.taxPercentOptions.contains(selectedRate)
+                              ? config.taxPercentOptions
+                              : [selectedRate, ...config.taxPercentOptions];
+                          return Wrap(
+                            spacing: 8,
+                            children: rates.map((rate) {
+                              final isSelected = rate == selectedRate;
+                              return ChoiceChip(
+                                label: Text(
+                                  '${rate.toStringAsFixed(rate == rate.roundToDouble() ? 0 : 1)}%',
+                                ),
+                                selected: isSelected,
+                                selectedColor: palette.primary.withValues(
+                                  alpha: 0.15,
+                                ),
+                                labelStyle: TextStyle(
+                                  color: isSelected
+                                      ? palette.primary
+                                      : palette.textPrimary,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                                checkmarkColor: palette.primary,
+                                onSelected: (selected) {
+                                  if (selected) {
+                                    setSheetState(
+                                      () => _customTaxPercent = rate,
+                                    );
+                                  }
+                                },
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      HsnField(
+                        controller: _customHsnController,
+                        isLabour: _customIsLabour,
+                        fieldKey: _customHsnKey,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     CheckboxListTile(
                       value: _customIsLabour,

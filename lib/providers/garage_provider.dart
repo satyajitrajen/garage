@@ -14,6 +14,7 @@ import '../models/payment.dart';
 import '../models/expense.dart';
 import '../models/staff.dart';
 import '../utils/error_message.dart';
+import '../utils/gst_rules.dart';
 
 /// Thrown by [GarageProvider.quickServiceCheckout] when the job card was
 /// created but billing it failed. Callers retry with [jobCard] so the retry
@@ -101,7 +102,32 @@ class GarageProvider extends ChangeNotifier {
   /// legally charge GST, so new lines default to 0% until one is added in
   /// Garage settings; the configured rate is still offered in the pickers.
   double get defaultBillTaxPercent =>
-      profile.gstin.trim().isEmpty ? 0 : config.defaultTaxPercent;
+      profile.chargesGst ? config.defaultTaxPercent : 0;
+
+  /// [invoice] with the tax details the server will give it. Used for the
+  /// preview while billing and again when saving.
+  Invoice withGst(Invoice invoice) {
+    final place = placeOfSupply(profile, getCustomerById(invoice.customerId));
+    return invoice.copyWith(
+      items: billableItems(profile, invoice.items),
+      taxPercent: profile.chargesGst ? null : 0,
+      gstRules: currentGstRules,
+      interState: place.interState,
+      placeOfSupply: place.code,
+    );
+  }
+
+  /// [withGst] for estimates. One made under the old rules stays on them.
+  Quotation quoteWithGst(Quotation quote) {
+    if (quote.gstRules < currentGstRules) return quote;
+    final place = placeOfSupply(profile, getCustomerById(quote.customerId));
+    return quote.copyWith(
+      items: billableItems(profile, quote.items),
+      taxPercent: profile.chargesGst ? null : 0,
+      interState: place.interState,
+      placeOfSupply: place.code,
+    );
+  }
 
   Future<void> load() => _fetchAll(showLoading: true);
 
@@ -561,6 +587,7 @@ class GarageProvider extends ChangeNotifier {
   }
 
   Future<Quotation> addQuotation(Quotation quote) async {
+    quote = quoteWithGst(quote.copyWith(gstRules: currentGstRules));
     Quotation created;
     try {
       created = await _repo.createQuotation(quote);
@@ -576,7 +603,7 @@ class GarageProvider extends ChangeNotifier {
   }
 
   Future<Quotation> updateQuotation(Quotation quote) async {
-    final updated = await _repo.updateQuotation(quote);
+    final updated = await _repo.updateQuotation(quoteWithGst(quote));
     final index = _quotations.indexWhere((q) => q.id == updated.id);
     if (index != -1) _quotations[index] = updated;
     notifyListeners();
@@ -748,6 +775,7 @@ class GarageProvider extends ChangeNotifier {
     bool markJobDelivered = false,
   }) async {
     _lastSideEffectWarning = null;
+    invoice = withGst(invoice);
     Invoice created;
     try {
       created = await _repo.createInvoice(invoice);

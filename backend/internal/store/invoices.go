@@ -8,7 +8,8 @@ import (
 
 const invoiceColumns = `id, invoice_number, job_card_id, customer_id, vehicle_id, km_reading,
 	discount_amount, tax_percent, per_item_tax, invoice_date, due_date, cancelled_at, notes,
-	terms_and_conditions, created_at`
+	terms_and_conditions, created_at, share_token,
+	gst_rules, inter_state, place_of_supply`
 
 const paymentColumns = `id, invoice_id, customer_id, amount, mode, transaction_ref,
 	payment_date, notes, received_by`
@@ -18,7 +19,8 @@ func scanInvoice(row scanner) (models.Invoice, error) {
 	err := row.Scan(&inv.ID, &inv.InvoiceNumber, &inv.JobCardID, &inv.CustomerID,
 		&inv.VehicleID, &inv.KmReading, &inv.DiscountAmount, &inv.TaxPercent, &inv.PerItemTax,
 		&inv.InvoiceDate, &inv.DueDate, &inv.CancelledAt, &inv.Notes,
-		&inv.TermsAndConditions, &inv.CreatedAt)
+		&inv.TermsAndConditions, &inv.CreatedAt, &inv.ShareToken,
+		&inv.GSTRules, &inv.InterState, &inv.PlaceOfSupply)
 	return inv, mapPGError(err)
 }
 
@@ -205,6 +207,18 @@ func (s *Store) InvoiceByID(ctx context.Context, garageID, invoiceID string) (mo
 	return inv, err
 }
 
+// InvoiceByShareToken finds the invoice behind a public link, whichever garage
+// it belongs to: holding the token is the authorization.
+func (s *Store) InvoiceByShareToken(ctx context.Context, token string) (garageID string, inv models.Invoice, err error) {
+	var id string
+	if err := s.Pool.QueryRow(ctx,
+		`SELECT garage_id, id FROM invoices WHERE share_token = $1`, token).Scan(&garageID, &id); err != nil {
+		return "", models.Invoice{}, mapPGError(err)
+	}
+	inv, err = s.InvoiceByID(ctx, garageID, id)
+	return garageID, inv, err
+}
+
 func (s *Store) CreateInvoice(ctx context.Context, garageID string, inv models.Invoice) (models.Invoice, error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
@@ -215,11 +229,13 @@ func (s *Store) CreateInvoice(ctx context.Context, garageID string, inv models.I
 	created, err := scanInvoice(tx.QueryRow(ctx,
 		`INSERT INTO invoices (garage_id, invoice_number, job_card_id, customer_id, vehicle_id,
 		                      km_reading, discount_amount, tax_percent, invoice_date, due_date,
-		                      notes, terms_and_conditions, per_item_tax)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING `+invoiceColumns,
+		                      notes, terms_and_conditions, per_item_tax,
+		                      gst_rules, inter_state, place_of_supply)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING `+invoiceColumns,
 		garageID, inv.InvoiceNumber, inv.JobCardID, inv.CustomerID, inv.VehicleID,
 		inv.KmReading, inv.DiscountAmount, inv.TaxPercent, inv.InvoiceDate, inv.DueDate,
-		inv.Notes, inv.TermsAndConditions, inv.PerItemTax))
+		inv.Notes, inv.TermsAndConditions, inv.PerItemTax, inv.GSTRules,
+		inv.InterState, inv.PlaceOfSupply))
 	if err != nil {
 		return models.Invoice{}, mapPGError(err)
 	}
@@ -253,11 +269,13 @@ func (s *Store) UpdateInvoice(ctx context.Context, garageID string, inv models.I
 		`UPDATE invoices SET job_card_id=$3, customer_id=$4, vehicle_id=$5, km_reading=$6,
 		                        discount_amount=$7, tax_percent=$8, invoice_date=$9,
 		                        due_date=$10, notes=$11, terms_and_conditions=$12,
-		                        per_item_tax=$13
+		                        per_item_tax=$13, gst_rules=$14, inter_state=$15,
+		                        place_of_supply=$16
 		 WHERE garage_id = $1 AND id = $2 RETURNING `+invoiceColumns,
 		garageID, inv.ID, inv.JobCardID, inv.CustomerID, inv.VehicleID, inv.KmReading,
 		inv.DiscountAmount, inv.TaxPercent, inv.InvoiceDate, inv.DueDate,
-		inv.Notes, inv.TermsAndConditions, inv.PerItemTax))
+		inv.Notes, inv.TermsAndConditions, inv.PerItemTax, inv.GSTRules,
+		inv.InterState, inv.PlaceOfSupply))
 	if err != nil {
 		return models.Invoice{}, mapPGError(err)
 	}

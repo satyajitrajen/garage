@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import { BillScreen, HomeScreen, JobScreen } from '../components/Phone.jsx'
 import StoreBadges from '../components/StoreBadges.jsx'
-import { rupees, site } from '../site.config.js'
+import { freeNow, freeOpen, freeUntilText, rupees, site } from '../site.config.js'
 
 const cards = [
   ['Job cards', 'Plate, KM, fuel, complaints and inspection in one place. Move the car through each stage with one tap.'],
-  ['GST done right', 'Each item keeps its own GST rate. Bills show CGST and SGST per slab, ready to share.'],
+  ['GST done right', 'Each item keeps its own GST rate. Bills show CGST and SGST, or IGST, per slab, ready to share.'],
   ['Payments and dues', 'Cash, UPI, card or part payments. Dues stay on the home screen until they are cleared.'],
   ['Staff and payroll', 'Attendance, salary advances and the monthly payout, with advances deducted for you.'],
 ]
@@ -19,7 +19,11 @@ const billing = [
 ]
 
 const faqs = [
-  ['Do I need a card to start the trial?', `No. Create your garage and use everything free for ${site.trialDays} days.`],
+  freeOpen
+    ? ['Is it really free?', `Yes. Every garage can use every feature free, and no card is needed. If this changes, we will tell you at least 30 days before you need a plan, and your data stays viewable either way.`]
+    : freeUntilText
+    ? ['Is it really free?', `Yes. Every garage can use every feature free until ${freeUntilText}. No card is needed. After that you choose a plan if you want to keep adding records, and your data stays viewable either way.`]
+    : ['Do I need a card to start the trial?', `No. Create your garage and use everything free for ${site.trialDays} days.`],
   ['Can my staff use it too?', `Yes. Invite them from Team logins and pick what each person may see and do. There is no extra charge per user, and a plan includes up to ${site.limits.paid.teamLogins} team logins.`],
   ['Does it work without a GSTIN?', 'Yes. Bills print as plain bills until you add your GSTIN in Garage settings.'],
   ['Can I use it on two phones?', 'Yes. Sign in with the same account and your records stay in sync.'],
@@ -73,7 +77,7 @@ export default function Home() {
             <span className="donut" aria-hidden="true" />
             <span>
               <span className="chip-label block">GST this month</span>
-              <strong>18% · 28%</strong>
+              <strong>5% · 18%</strong>
             </span>
           </div>
         </div>
@@ -136,19 +140,28 @@ export default function Home() {
           <br />
           garages of every size
         </h2>
-        <p className="center muted">Every plan includes every feature, with no extra charge per team login.</p>
+        <p className="center muted">
+          {freeOpen
+            ? 'Free for every garage right now. We will tell you at least 30 days before you need one of the plans below.'
+            : freeUntilText
+            ? `Free for every garage until ${freeUntilText}. The plans below start after that.`
+            : 'Every plan includes every feature, with no extra charge per team login.'}
+        </p>
         <div className="tiers">
           <div className="tier">
-            <p className="tier-name">Free trial</p>
+            <p className="tier-name">{freeNow ? 'Free for everyone' : 'Free trial'}</p>
             <p className="tier-price">₹0</p>
-            <p className="muted">{site.trialDays} days, no card needed.</p>
+            <p className="muted">
+              {freeOpen ? 'No end date' : freeUntilText ? `Until ${freeUntilText}` : `${site.trialDays} days`}, no card
+              needed.
+            </p>
             <a className="btn btn-outline" href="#download">
               Start free
             </a>
             <ul className="ticks">
               <li>All features</li>
-              <li>Up to {site.limits.trial.billsPerMonth} bills a month</li>
-              <li>Up to {site.limits.trial.teamLogins} team logins</li>
+              <li>Up to {(freeNow ? site.limits.paid : site.limits.trial).billsPerMonth.toLocaleString('en-IN')} bills a month</li>
+              <li>Up to {(freeNow ? site.limits.paid : site.limits.trial).teamLogins} team logins</li>
             </ul>
           </div>
           <div className="tier tier-feature">
@@ -212,7 +225,7 @@ export default function Home() {
             of your workshop
           </h2>
           <p className="center">
-            Free for {site.trialDays} days. Set up your garage in two minutes.
+            Free {freeOpen ? 'for every garage' : freeUntilText ? `until ${freeUntilText}` : `for ${site.trialDays} days`}. Set up your garage in two minutes.
           </p>
           <StoreBadges />
           <div className="final-phone">

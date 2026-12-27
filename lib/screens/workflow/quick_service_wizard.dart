@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/gst_widgets.dart';
 import '../../widgets/premium_widgets.dart';
 import '../../utils/phone_format.dart';
 import '../../widgets/form_surfaces.dart';
@@ -504,15 +505,17 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
     final discount = double.tryParse(_discountController.text.trim()) ?? 0.0;
     // Preview through the model: lines carry their own GST rates and the
     // bill created by quickServiceCheckout uses exactly this math.
-    final draft = Invoice(
-      id: '',
-      invoiceNumber: '',
-      customerId: '',
-      vehicleId: '',
-      kmReading: 0,
-      items: _selectedItems,
-      discountAmount: discount,
-      perItemTax: true,
+    final draft = provider.withGst(
+      Invoice(
+        id: '',
+        invoiceNumber: '',
+        customerId: _selectedCustomer?.id ?? '',
+        vehicleId: '',
+        kmReading: 0,
+        items: _selectedItems,
+        discountAmount: discount,
+        perItemTax: true,
+      ),
     );
     final subtotal = draft.grossSubtotal;
     final tax = draft.totalTaxAmount;
@@ -760,6 +763,10 @@ class _QuickServiceWizardState extends State<QuickServiceWizard> {
                             ),
                           ),
                         ],
+                      ),
+                      GstWarnings(
+                        items: draft.items,
+                        customer: _selectedCustomer,
                       ),
                       const SizedBox(height: 8),
                       Row(

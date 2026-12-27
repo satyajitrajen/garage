@@ -8,7 +8,7 @@ import (
 
 const settingsColumns = `garage_id, profile_name, tagline, address_line, city, phone, email, gstin, upi_id,
 	default_tax_percent, tax_percent_options, invoice_due_days, quotation_validity_options,
-	working_days_per_month, promised_delivery_hours, invoice_notes, invoice_terms, default_received_by`
+	working_days_per_month, promised_delivery_hours, invoice_notes, invoice_terms, default_received_by, composition_scheme`
 
 func scanSettings(row scanner) (models.GarageSettings, error) {
 	var gs models.GarageSettings
@@ -16,7 +16,7 @@ func scanSettings(row scanner) (models.GarageSettings, error) {
 		&gs.Profile.City, &gs.Profile.Phone, &gs.Profile.Email, &gs.Profile.GSTIN, &gs.Profile.UPIID,
 		&gs.DefaultTaxPercent, &gs.TaxPercentOptions, &gs.InvoiceDueDays, &gs.QuotationValidityOptions,
 		&gs.WorkingDaysPerMonth, &gs.PromisedDeliveryHours, &gs.InvoiceNotes, &gs.InvoiceTerms,
-		&gs.DefaultReceivedBy)
+		&gs.DefaultReceivedBy, &gs.CompositionScheme)
 	return gs, mapPGError(err)
 }
 
@@ -53,12 +53,13 @@ func (s *Store) UpdateSettings(ctx context.Context, gs models.GarageSettings) er
 		profile_name=$2, tagline=$3, address_line=$4, city=$5, phone=$6, email=$7, gstin=$8, upi_id=$9,
 		default_tax_percent=$10, tax_percent_options=$11, invoice_due_days=$12, quotation_validity_options=$13,
 		working_days_per_month=$14, promised_delivery_hours=$15, invoice_notes=$16, invoice_terms=$17,
-		default_received_by=$18
+		default_received_by=$18, composition_scheme=$19
 		WHERE garage_id=$1`,
 		gs.GarageID, gs.Profile.Name, gs.Profile.Tagline, gs.Profile.AddressLine, gs.Profile.City,
 		gs.Profile.Phone, gs.Profile.Email, gs.Profile.GSTIN, gs.Profile.UPIID, gs.DefaultTaxPercent,
 		gs.TaxPercentOptions, gs.InvoiceDueDays, gs.QuotationValidityOptions, gs.WorkingDaysPerMonth,
-		gs.PromisedDeliveryHours, gs.InvoiceNotes, gs.InvoiceTerms, gs.DefaultReceivedBy)
+		gs.PromisedDeliveryHours, gs.InvoiceNotes, gs.InvoiceTerms, gs.DefaultReceivedBy,
+		gs.CompositionScheme)
 	if err != nil {
 		return mapPGError(err)
 	}

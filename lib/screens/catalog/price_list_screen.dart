@@ -3,6 +3,8 @@ import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../widgets/gst_widgets.dart';
+import '../../utils/gst_rules.dart';
 import '../../data/api/api_exception.dart';
 import '../../models/maintenance_item.dart';
 import '../../providers/garage_provider.dart';
@@ -221,6 +223,9 @@ class _PriceListScreenState extends State<PriceListScreen> {
                                 item.category.displayName,
                                 if (item.partNumber?.isNotEmpty ?? false)
                                   'Part# ${item.partNumber}',
+                                ?item.hsnLabel,
+                                if (endedGstRates.contains(item.taxPercent))
+                                  'GST ${formatRate(item.taxPercent)}% has ended, update it',
                               ].join(' · '),
                               style: AppFonts.body(
                                 fontSize: AppText.caption,
@@ -278,6 +283,7 @@ class _ItemFormState extends State<_ItemForm> {
     text: widget.existing?.unit ?? 'Pcs',
   );
   late final _partNo = TextEditingController(text: widget.existing?.partNumber);
+  late final _hsn = TextEditingController(text: widget.existing?.hsnCode);
   late ItemCategory _category =
       widget.existing?.category ?? ItemCategory.sparePart;
   late double _tax =
@@ -293,6 +299,7 @@ class _ItemFormState extends State<_ItemForm> {
     _price.dispose();
     _unit.dispose();
     _partNo.dispose();
+    _hsn.dispose();
     super.dispose();
   }
 
@@ -310,6 +317,7 @@ class _ItemFormState extends State<_ItemForm> {
         isLabour: _category == ItemCategory.labour,
         partNumber: partNo.isEmpty ? null : partNo,
         taxPercent: _tax,
+        hsnCode: _hsn.text.trim(),
         notes: widget.existing?.notes,
       ),
     );
@@ -410,6 +418,11 @@ class _ItemFormState extends State<_ItemForm> {
                 decoration: const InputDecoration(
                   labelText: 'Part number (optional)',
                 ),
+              ),
+              const SizedBox(height: 12),
+              HsnField(
+                controller: _hsn,
+                isLabour: _category == ItemCategory.labour,
               ),
               const SizedBox(height: 20),
               FilledButton(

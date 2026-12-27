@@ -1,4 +1,7 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -45,10 +48,7 @@ class ContactActions {
     String phone, {
     String message = '',
   }) async {
-    var digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    // wa.me needs the country code; a bare 10-digit Indian mobile would
-    // open the wrong chat (or none).
-    if (digits.length == 10) digits = '91$digits';
+    final digits = _whatsAppDigits(phone);
     if (digits.isEmpty) {
       _showLaunchError(context);
       return false;
@@ -60,6 +60,132 @@ class ContactActions {
           : 'https://wa.me/$digits?text=${Uri.encodeComponent(message)}',
     );
     return _launch(context, uri);
+  }
+
+  /// WhatsApp needs the country code; a bare 10-digit Indian mobile would
+  /// open the wrong chat (or none).
+  static String _whatsAppDigits(String phone) {
+    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length == 10 ? '91$digits' : digits;
+  }
+
+  /// Handled by MainActivity.kt.
+  static const _whatsAppChannel = MethodChannel('com.nexory.garage/whatsapp');
+
+  /// Sends [pdf] to [phone] on WhatsApp with [message] as its caption.
+  ///
+  /// wa.me links carry text only, so how the file gets there depends on the
+  /// platform: Android opens the customer's chat with the PDF attached. iOS
+  /// has no way to hand a file to one chat, so the share sheet opens and the
+  /// user picks WhatsApp. Browsers can do neither: the PDF is downloaded and
+  /// the chat opens for it to be attached by hand.
+  static Future<void> whatsappPdf(
+    BuildContext context,
+    String phone, {
+    required Uint8List pdf,
+    required String fileName,
+    required String message,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.linux) {
+      final saved = await _savePdf(context, pdf, fileName);
+      if (!saved || !context.mounted) return;
+      final opened = await whatsapp(context, phone, message: message);
+      if (!opened || !context.mounted) return;
+      showAppSnackBar(context, '$fileName downloaded. Attach it in the chat.');
+      return;
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final sent = await _whatsAppChannel.invokeMethod<bool>('sendPdf', {
+          'phone': _whatsAppDigits(phone),
+          'message': message,
+          'fileName': fileName,
+          'bytes': pdf,
+        });
+        if (sent ?? false) return;
+      } on PlatformException catch (_) {
+        // Fall through to the share sheet.
+      }
+      // WhatsApp is not installed: any other app will do.
+      if (!context.mounted) return;
+    }
+    await sharePdf(context, pdf: pdf, fileName: fileName, message: message);
+  }
+
+  /// Opens the OS share sheet with [pdf] attached.
+  static Future<void> sharePdf(
+    BuildContext context, {
+    required Uint8List pdf,
+    required String fileName,
+    required String message,
+  }) async {
+    // iPads anchor the share popover to a rectangle and refuse to open
+    // without one.
+    final box = context.findRenderObject() as RenderBox?;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          title: fileName,
+          text: message,
+          files: [XFile.fromData(pdf, mimeType: 'application/pdf')],
+          fileNameOverrides: [fileName],
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } catch (_) {
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          'Could not open the share sheet',
+          type: SnackBarType.error,
+        );
+      }
+    }
+  }
+
+  /// Saves [pdf] to the device: a "save to" dialog on phones and desktops, a
+  /// normal download in the browser.
+  static Future<void> downloadPdf(
+    BuildContext context, {
+    required Uint8List pdf,
+    required String fileName,
+  }) async {
+    final saved = await _savePdf(context, pdf, fileName);
+    if (!saved || !context.mounted) return;
+    showAppSnackBar(
+      context,
+      kIsWeb ? '$fileName downloaded' : '$fileName saved',
+      type: SnackBarType.success,
+    );
+  }
+
+  /// False when the user backed out of the dialog or saving failed (which
+  /// shows its own error).
+  static Future<bool> _savePdf(
+    BuildContext context,
+    Uint8List pdf,
+    String fileName,
+  ) async {
+    try {
+      final uri = await FilePicker.saveFile(
+        fileName: fileName,
+        bytes: pdf,
+        mimeType: 'application/pdf',
+      );
+      // A browser download reports nothing back.
+      return kIsWeb || uri != null;
+    } catch (_) {
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          'Could not save the PDF. Please try again.',
+          type: SnackBarType.error,
+        );
+      }
+      return false;
+    }
   }
 
   /// Opens the OS share sheet with [title] and [text].

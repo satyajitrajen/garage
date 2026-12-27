@@ -159,7 +159,15 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
               ),
               point(
                 Icons.group_outlined,
-                'Garages that have another owner keep running without you.',
+                'Garages that have another owner keep running without you, '
+                'and so does their subscription.',
+              ),
+              point(
+                Icons.credit_card_off_outlined,
+                'If you pay online for a garage that is deleted, that '
+                'subscription is cancelled when you ask for deletion. It does '
+                'not restart if you change your mind, but you keep the days '
+                'you paid for.',
               ),
               point(
                 Icons.apple,

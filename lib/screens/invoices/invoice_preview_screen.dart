@@ -5,19 +5,17 @@ import '../../widgets/whatsapp_icon.dart';
 import '../../widgets/permission_gate.dart';
 import '../../utils/permissions.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import '../../data/garage_profile.dart';
-import '../../models/customer.dart';
 import '../../models/invoice.dart';
-import '../../models/vehicle.dart';
 import '../../models/maintenance_item.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
-import '../../utils/contact_actions.dart';
 import '../../utils/phone_format.dart';
 import '../../utils/currency_formatter.dart';
-import '../../utils/gst_lines.dart';
+import '../../utils/gst_rules.dart';
+import '../../utils/send_bill.dart';
+import '../../utils/upi_link.dart';
 import '../../utils/date_formatter.dart';
 import '../../utils/payment_mode_display.dart';
 import '../../utils/quantity_formatter.dart';
@@ -36,7 +34,9 @@ class InvoicePreviewScreen extends StatefulWidget {
 }
 
 class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
-  bool _sharing = false;
+  /// The send/save action in progress. The Android share sheet can take
+  /// seconds to appear, so all three are disabled until it has finished.
+  BillAction? _running;
 
   @override
   Widget build(BuildContext context) {
@@ -55,9 +55,17 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
     final vehicle = provider.getVehicleById(invoice.vehicleId);
     final profile = provider.profile;
     final palette = context.palette;
+    final docType = billDocType(
+      profile,
+      taxed: invoice.taxBreakdown.isNotEmpty,
+    );
+    final place = stateLabel(invoice.placeOfSupply);
     final customerGstin = customer?.gstin?.trim();
     final notesText = invoice.notes?.trim() ?? '';
     final termsText = invoice.termsAndConditions?.trim() ?? '';
+    final payLink = upiPayLink(invoice, profile);
+    VoidCallback? send(BillAction action) =>
+        _running != null ? null : () => _send(action, invoice);
 
     return Scaffold(
       appBar: AppBar(
@@ -66,22 +74,13 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
           style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
         actions: [
-          // One share action covering the whole bill — PDF/print is out of
-          // scope, so the old "Print Tax Bill" stub was removed.
           IconButton(
-            // The Android share sheet can take seconds to appear; show
-            // progress and ignore repeat taps until it has opened and closed.
-            icon: _sharing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.share_rounded),
+            icon: _actionIcon(
+              BillAction.share,
+              const Icon(Icons.share_rounded),
+            ),
             tooltip: 'Share Bill',
-            onPressed: _sharing
-                ? null
-                : () => _share(invoice, customer, vehicle, profile),
+            onPressed: send(BillAction.share),
           ),
           // Cancel action is only meaningful while nothing has been paid and
           // the invoice is still active — paid invoices need a refund flow and
@@ -201,9 +200,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                                 // Only a GST-registered garage can issue a tax
                                 // invoice; without a GSTIN this is a plain bill.
                                 Text(
-                                  profile.gstin.trim().isEmpty
-                                      ? 'Bill'
-                                      : 'Tax invoice',
+                                  docType,
                                   style: AppFonts.body(
                                     fontSize: AppText.label,
                                     color: palette.textMuted,
@@ -309,6 +306,14 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                                 ),
                               ),
                             ],
+                            if (place != null)
+                              Text(
+                                'Place of supply: $place',
+                                style: AppFonts.body(
+                                  fontSize: AppText.label,
+                                  color: palette.textSecondary,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -446,6 +451,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                                     item.isLabour
                                         ? 'Labour Charge'
                                         : 'Part • ${item.category.displayName}',
+                                    ?item.hsnLabel,
                                     ?item.discountLabel,
                                   ].join(' • '),
                                   style: AppFonts.body(
@@ -508,10 +514,17 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                     ),
                     const SizedBox(height: 4),
                   ],
-                  for (final line in gstLines(invoice.taxBreakdown)) ...[
+                  if (invoice.taxLines.isNotEmpty) ...[
                     _buildSummaryRow(
-                      line.key,
-                      CurrencyFormatter.formatBill(line.value),
+                      'Taxable value',
+                      CurrencyFormatter.formatBill(invoice.taxableSubtotal),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                  for (final line in invoice.taxLines) ...[
+                    _buildSummaryRow(
+                      line.label,
+                      CurrencyFormatter.formatBill(line.amount),
                     ),
                     const SizedBox(height: 4),
                   ],
@@ -606,9 +619,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
 
                   // Pay by UPI: only while something is owed and the garage
                   // has a UPI ID; the QR carries the exact balance.
-                  if (invoice.status != InvoiceStatus.cancelled &&
-                      invoice.balanceDue > 0 &&
-                      profile.upiId.trim().isNotEmpty) ...[
+                  if (payLink != null) ...[
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
@@ -621,7 +632,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       child: Row(
                         children: [
                           QrImageView(
-                            data: _qrPayload(invoice, profile),
+                            data: payLink,
                             size: 96,
                             padding: EdgeInsets.zero,
                             backgroundColor: Colors.white,
@@ -714,6 +725,20 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       );
                     }),
                   ],
+                  for (final line in [
+                    if (docType == 'Bill of supply') compositionNote,
+                    if (place != null) 'Tax payable on reverse charge: No',
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        line,
+                        style: AppFonts.body(
+                          fontSize: AppText.label,
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                    ),
                   // Notes & Terms — printed at the foot of the bill only
                   // when the garage configured them.
                   if (notesText.isNotEmpty || termsText.isNotEmpty) ...[
@@ -772,22 +797,16 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                       customer.effectiveWhatsApp.trim().isNotEmpty) ...[
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () => ContactActions.whatsapp(
-                          context,
-                          customer.effectiveWhatsApp,
-                          message: _shareText(
-                            invoice,
-                            customer,
-                            vehicle,
-                            profile,
-                          ),
-                        ),
+                        onPressed: send(BillAction.whatsapp),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 48),
                           foregroundColor: whatsAppGreenDark,
                           side: const BorderSide(color: whatsAppGreen),
                         ),
-                        icon: const WhatsAppIcon(size: 18),
+                        icon: _actionIcon(
+                          BillAction.whatsapp,
+                          const WhatsAppIcon(size: 18),
+                        ),
                         label: const Text('WhatsApp'),
                       ),
                     ),
@@ -795,20 +814,35 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                   ],
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _sharing
-                          ? null
-                          : () => _share(invoice, customer, vehicle, profile),
+                      onPressed: send(BillAction.share),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 48),
                       ),
-                      icon: const Icon(Icons.ios_share_rounded, size: 18),
+                      icon: _actionIcon(
+                        BillAction.share,
+                        const Icon(Icons.ios_share_rounded, size: 18),
+                      ),
                       label: const Text('Share'),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
             ],
+            // Also for cancelled bills: the PDF is marked CANCELLED.
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: send(BillAction.download),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                icon: _actionIcon(
+                  BillAction.download,
+                  const Icon(Icons.download_rounded, size: 18),
+                ),
+                label: const Text('Download PDF'),
+              ),
+            ),
+            const SizedBox(height: 12),
 
             // Bottom Action: cancelled invoices branch first — their balance
             // is zeroed by design, so the paid/settled banner below would
@@ -912,39 +946,21 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
     );
   }
 
-  String _shareText(
-    Invoice invoice,
-    Customer? customer,
-    Vehicle? vehicle,
-    GarageProfile profile,
-  ) => [
-    '${profile.name} — ${profile.gstin.trim().isEmpty ? 'Bill' : 'Tax Invoice'} ${invoice.invoiceNumber}',
-    'Customer: ${customer?.name ?? '-'}',
-    if (vehicle != null) 'Vehicle: ${vehicle.registrationNumber}',
-    'Total: ${CurrencyFormatter.formatBill(invoice.grandTotal)}',
-    if (invoice.balanceDue > 0) ...[
-      'Balance due: ${CurrencyFormatter.formatBill(invoice.balanceDue)}',
-      if (invoice.dueDate != null)
-        'Pay by: ${AppDateFormatter.formatDate(invoice.dueDate!)}',
-    ] else
-      'Paid in full — thank you!',
-  ].join('\n');
+  /// [icon], or a spinner while [action] is running.
+  Widget _actionIcon(BillAction action, Widget icon) => _running != action
+      ? icon
+      : const SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        );
 
-  Future<void> _share(
-    Invoice invoice,
-    Customer? customer,
-    Vehicle? vehicle,
-    GarageProfile profile,
-  ) async {
-    setState(() => _sharing = true);
+  Future<void> _send(BillAction action, Invoice invoice) async {
+    setState(() => _running = action);
     try {
-      await ContactActions.shareText(
-        context,
-        title: 'Bill ${invoice.invoiceNumber}',
-        text: _shareText(invoice, customer, vehicle, profile),
-      );
+      await sendBill(context, action, invoice);
     } finally {
-      if (mounted) setState(() => _sharing = false);
+      if (mounted) setState(() => _running = null);
     }
   }
 
@@ -1053,14 +1069,5 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
         ),
       ],
     );
-  }
-
-  String _qrPayload(Invoice invoice, GarageProfile profile) {
-    if (invoice.balanceDue > 0 && profile.upiId.trim().isNotEmpty) {
-      return 'upi://pay?pa=${profile.upiId.trim()}'
-          '&pn=${Uri.encodeComponent(profile.name)}'
-          '&am=${invoice.balanceDue.toStringAsFixed(2)}&cu=INR';
-    }
-    return invoice.invoiceNumber;
   }
 }

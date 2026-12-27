@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../utils/gst_rules.dart';
 import '../../widgets/whatsapp_icon.dart';
 import '../../models/customer.dart';
 import '../../models/vehicle.dart';
@@ -67,6 +68,11 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
   bool _customerOnly = false;
   bool get _vehicleRequired => _hasVehicle && !_customerOnly;
   bool _showMoreCustomer = false;
+
+  /// GST state code; blank = same state as the garage. A valid GSTIN names
+  /// the state itself, so it wins over the picker.
+  String _stateCode = '';
+  String? get _gstinState => stateOfGstin(_gstinController.text);
   bool _showMoreVehicle = false;
   Customer? _createdCustomer;
 
@@ -83,6 +89,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
       _gstinController.text = c.gstin ?? '';
       _addressController.text = c.address ?? '';
       _notesController.text = c.notes ?? '';
+      _stateCode = gstStates.containsKey(c.stateCode) ? c.stateCode! : '';
       _hasVehicle = false;
       // Editing: open the optional section if anything in it is filled in.
       _showMoreCustomer = [
@@ -90,6 +97,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         c.gstin,
         c.address,
         c.notes,
+        c.stateCode,
       ].any((v) => v != null && v.trim().isNotEmpty);
     }
   }
@@ -113,6 +121,12 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     super.dispose();
   }
 
+  /// One saved before GSTINs were checked may stay as it is.
+  String? _gstinError(String? value) =>
+      isEditing && value == widget.customerToEdit!.gstin
+      ? null
+      : validateGstin(value);
+
   Future<void> _handleSave({
     bool startJob = false,
     bool createQuote = false,
@@ -121,6 +135,12 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
     if (_saving) return;
     _customerOnly = customerOnly;
     if (!_submitted) setState(() => _submitted = true);
+    // A wrong GSTIN inside the folded section would block saving unseen.
+    if (_gstinError(_gstinController.text) != null && !_showMoreCustomer) {
+      setState(() => _showMoreCustomer = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     final provider = Provider.of<GarageProvider>(context, listen: false);
@@ -167,6 +187,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
         gstin: _gstinController.text.trim().isEmpty
             ? null
             : _gstinController.text.trim(),
+        stateCode: _gstinState ?? _stateCode,
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),
@@ -204,6 +225,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
       gstin: _gstinController.text.trim().isEmpty
           ? null
           : _gstinController.text.trim(),
+      stateCode: _gstinState ?? _stateCode,
       notes: _notesController.text.trim().isEmpty
           ? null
           : _notesController.text.trim(),
@@ -393,10 +415,11 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
               ],
               const SizedBox(height: 14),
 
-              // Optional customer details (email, address, GSTIN, notes) are
+              // Optional customer details (email, address, state, GSTIN, notes) are
               // folded away so the required fields fit on one screen.
               _moreToggle(
-                label: 'More customer details (email, address, GSTIN, notes)',
+                label:
+                    'More customer details (email, address, state, GSTIN, notes)',
                 expanded: _showMoreCustomer,
                 onTap: () =>
                     setState(() => _showMoreCustomer = !_showMoreCustomer),
@@ -426,11 +449,45 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 ),
                 const SizedBox(height: 14),
 
+                DropdownButtonFormField<String>(
+                  key: ValueKey(_gstinState ?? _stateCode),
+                  initialValue: _gstinState ?? _stateCode,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'State',
+                    helperText: _gstinState == null
+                        ? 'Decides CGST + SGST or IGST on bills'
+                        : 'Taken from the GSTIN',
+                    prefixIcon: const Icon(Icons.map_outlined),
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: '',
+                      child: Text('Same state as garage'),
+                    ),
+                    for (final code in gstStates.keys)
+                      DropdownMenuItem(
+                        value: code,
+                        child: Text(
+                          stateLabel(code)!,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: _gstinState != null
+                      ? null
+                      : (v) => setState(() => _stateCode = v ?? ''),
+                ),
+                const SizedBox(height: 14),
+
                 // GSTIN (optional tax identity) — uppercase forced so stored
                 // values match the format printed on invoices.
                 TextFormField(
                   controller: _gstinController,
-                  maxLength: 15,
+                  maxLength: gstinLength,
+                  validator: _gstinError,
+                  autovalidateMode: AutovalidateMode.onUnfocus,
+                  onChanged: (_) => setState(() {}), // may name the state
                   textCapitalization: TextCapitalization.characters,
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),

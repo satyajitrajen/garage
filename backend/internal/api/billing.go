@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"errors"
@@ -31,9 +32,36 @@ func (s *Server) getBilling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, _ := s.Store.BillingState(r.Context(), garageID)
+	// Until the free period ends a garage without a paid plan is shown a trial
+	// that runs to that day. App versions that predate free_until count down to
+	// it, and no longer ask lapsed garages to renew.
+	status, trialEndsAt := sub.Status, sub.TrialEndsAt
+	var freeUntil *time.Time
+	accessUntil := sub.PaidUntil()
+	if accessUntil != nil {
+		// Versions that predate access_until would say access has stopped.
+		status = "active"
+	}
+	if s.Store.FreeNow() {
+		// Without an end date, older apps count down the notice we promise:
+		// always 30 days, until a real date is set.
+		ends := time.Now().Add(store.FreeNotice)
+		if !s.Store.FreeOpen {
+			ends = s.Store.FreeUntil
+			freeUntil = &ends
+		}
+		if status != "active" && status != "suspended" {
+			status = "trialing"
+			if trialEndsAt.Before(ends) {
+				trialEndsAt = ends
+			}
+		}
+	}
 	httputil.JSON(w, 200, map[string]any{
-		"plan_tier": sub.PlanCode, "status": sub.Status,
-		"trial_ends_at": sub.TrialEndsAt, "current_period_end": sub.CurrentPeriodEnd,
+		"plan_tier": sub.PlanCode, "status": status, "free_until": freeUntil,
+		"free_open":     s.Store.FreeOpen,
+		"access_until":  accessUntil,
+		"trial_ends_at": trialEndsAt, "current_period_end": sub.CurrentPeriodEnd,
 		"subscription_status":      st.SubscriptionStatus,
 		"provider_subscription_id": sub.ProviderSubscription,
 		"provider":                 sub.Provider,
@@ -60,6 +88,18 @@ func (s *Server) createCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 	if auth.Role(r.Context()) != "owner" {
 		httputil.Error(w, 403, "forbidden", "owner only")
+		return
+	}
+	// Nobody should start paying for what is free. The app shows the message.
+	if s.Store.FreeNow() {
+		until := "right now"
+		if !s.Store.FreeOpen {
+			until = "until " + billDate(s.Store.FreeUntil)
+		}
+		httputil.JSON(w, 200, map[string]any{
+			"configured": false,
+			"message":    "NT Garage is free " + until + ". There is nothing to pay.",
+		})
 		return
 	}
 	planID, totalCount := s.Config.RazorpayPlanMonthly, 120
@@ -101,34 +141,105 @@ type razorpaySubscription struct {
 }
 
 func (s *Server) createRazorpaySubscription(ctx context.Context, planID string, totalCount int, garageID string) (razorpaySubscription, error) {
-	body, _ := json.Marshal(map[string]any{
+	raw, err := s.razorpay(ctx, "POST", "/v1/subscriptions", map[string]any{
 		"plan_id": planID, "total_count": totalCount, "customer_notify": 1,
 		"notes": map[string]string{"garage_id": garageID},
 	})
-	base := s.Config.RazorpayAPIBase
-	if base == "" {
-		base = "https://api.razorpay.com"
-	}
-	req, err := http.NewRequestWithContext(ctx, "POST", base+"/v1/subscriptions", bytes.NewReader(body))
 	if err != nil {
 		return razorpaySubscription{}, err
-	}
-	req.SetBasicAuth(s.Config.RazorpayKeyID, s.Config.RazorpayKeySecret)
-	req.Header.Set("Content-Type", "application/json")
-	res, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
-	if err != nil {
-		return razorpaySubscription{}, err
-	}
-	defer res.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if res.StatusCode/100 != 2 {
-		return razorpaySubscription{}, fmt.Errorf("razorpay status %d: %s", res.StatusCode, raw)
 	}
 	var sub razorpaySubscription
 	if err := json.Unmarshal(raw, &sub); err != nil || sub.ID == "" || sub.ShortURL == "" {
 		return razorpaySubscription{}, fmt.Errorf("unexpected razorpay response: %s", raw)
 	}
 	return sub, nil
+}
+
+// razorpay calls the Razorpay API and returns the body of a 2xx response.
+func (s *Server) razorpay(ctx context.Context, method, path string, payload any) ([]byte, error) {
+	var body io.Reader
+	if payload != nil {
+		b, err := json.Marshal(payload)
+		if err != nil {
+			return nil, err
+		}
+		body = bytes.NewReader(b)
+	}
+	base := s.Config.RazorpayAPIBase
+	if base == "" {
+		base = "https://api.razorpay.com"
+	}
+	req, err := http.NewRequestWithContext(ctx, method, base+path, body)
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth(s.Config.RazorpayKeyID, s.Config.RazorpayKeySecret)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode/100 != 2 {
+		return nil, fmt.Errorf("razorpay status %d: %s", res.StatusCode, raw)
+	}
+	return raw, nil
+}
+
+// stopRazorpaySubscription cancels the subscription at Razorpay at once, so
+// that no further charge can happen. Cancelling at the end of the cycle is not
+// used: Razorpay refuses it before the first and in the last cycle. It returns
+// the end of the current billing cycle (zero if none) and whether Razorpay had
+// already ended the subscription. It only succeeds once Razorpay has confirmed
+// that the subscription is over.
+func (s *Server) stopRazorpaySubscription(ctx context.Context, subID string) (cycleEnd time.Time, alreadyOver bool, err error) {
+	type state struct {
+		ID         string `json:"id"`
+		Status     string `json:"status"`
+		CurrentEnd int64  `json:"current_end"`
+	}
+	path := "/v1/subscriptions/" + url.PathEscape(subID)
+	call := func(method, path string, payload any) (state, error) {
+		raw, err := s.razorpay(ctx, method, path, payload)
+		if err != nil {
+			return state{}, err
+		}
+		var st state
+		if err := json.Unmarshal(raw, &st); err != nil || st.ID != subID {
+			return state{}, fmt.Errorf("unexpected razorpay response: %s", raw)
+		}
+		return st, nil
+	}
+	over := func(st state) bool {
+		return st.Status == "cancelled" || st.Status == "completed" || st.Status == "expired"
+	}
+	before, err := call("GET", path, nil)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	if before.CurrentEnd > 0 {
+		cycleEnd = time.Unix(before.CurrentEnd, 0)
+	}
+	if over(before) {
+		return cycleEnd, true, nil
+	}
+	after, err := call("POST", path+"/cancel", map[string]any{"cancel_at_cycle_end": false})
+	if err != nil || !over(after) {
+		// The answer may have been lost, or a second tap got there first.
+		now, getErr := call("GET", path, nil)
+		if getErr == nil && now.Status == "created" {
+			// Never authorised by the customer, so Razorpay cannot charge it.
+			return time.Time{}, false, nil
+		}
+		if getErr != nil || !over(now) {
+			return time.Time{}, false, fmt.Errorf("razorpay did not cancel (status %q): %w", now.Status, errors.Join(err, getErr))
+		}
+	}
+	return cycleEnd, false, nil
 }
 
 // POST /api/billing/webhooks/razorpay — public, HMAC-verified, idempotent.
@@ -171,10 +282,10 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 	var generic map[string]any
 	_ = json.Unmarshal(raw, &generic)
 	_ = json.Unmarshal(raw, &evt)
-	if evt.ID == "" {
-		if v, _ := generic["id"].(string); v != "" {
-			evt.ID = v
-		}
+	// Razorpay sends the event ID only in this header, and repeats it on every
+	// retry; the body "id" is a fallback for payloads that carry one.
+	if v := r.Header.Get("X-Razorpay-Event-Id"); v != "" {
+		evt.ID = v
 	}
 	if evt.Event == "" {
 		if v, _ := generic["event"].(string); v != "" {
@@ -215,6 +326,27 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, 400, "invalid_request", "missing event id")
 		return
 	}
+	entityStatus := evt.Payload.Subscription.Status
+	if entityStatus == "" {
+		entityStatus = razorpayEntityStatus(generic)
+	}
+	status, apply := razorpayTargetStatus(evt.Event, entityStatus)
+	// Razorpay still reports on a garage after its owner's account is deleted.
+	// Accept that, or it retries and in the end switches the webhook off.
+	if garageID != "" {
+		exists, err := s.Store.GarageExists(r.Context(), garageID)
+		if err != nil {
+			httputil.Error(w, 500, "internal", "could not load garage")
+			return
+		}
+		if !exists {
+			if apply && status != "cancelled" {
+				slog.Error("razorpay subscription is live for a garage that does not exist: cancel and refund it in the Razorpay dashboard",
+					"garage", garageID, "subscription", evt.Payload.Subscription.ID, "event", evt.Event)
+			}
+			garageID = ""
+		}
+	}
 	inserted, err := s.Store.RecordSubscriptionEvent(r.Context(), garageID, "razorpay", evt.ID, evt.Event, string(raw))
 	if err != nil {
 		httputil.Error(w, 500, "internal", "could not record event")
@@ -224,17 +356,29 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 		httputil.JSON(w, 200, map[string]string{"status": "ok"})
 		return
 	}
-	entityStatus := evt.Payload.Subscription.Status
-	if entityStatus == "" {
-		entityStatus = razorpayEntityStatus(generic)
-	}
-	status, apply := razorpayTargetStatus(evt.Event, entityStatus)
+	wasActive := false
 	if apply {
 		sub, subErr := s.Store.SubscriptionByGarage(r.Context(), garageID)
+		wasActive = subErr == nil && sub.Status == "active"
 		// A failed payment must not pull a cancelled or admin-suspended
 		// garage back to past_due. A newer charge still clears suspension.
 		if subErr == nil && (sub.Status == "cancelled" || sub.Status == "suspended") &&
 			(evt.Event == "payment.failed" || evt.Event == "subscription.halted" || evt.Event == "subscription.paused" || status != "active") {
+			apply = false
+		}
+		// A checkout that was never paid does not end the trial.
+		if subErr == nil && sub.Status == "trialing" && status == "cancelled" {
+			apply = false
+			if err := s.Store.UnlinkTrialSubscription(r.Context(), garageID, evt.Payload.Subscription.ID); err != nil {
+				_ = s.Store.DeleteSubscriptionEvent(r.Context(), evt.ID)
+				httputil.Error(w, 500, "internal", "could not update subscription")
+				return
+			}
+		}
+		// Events of an earlier subscription must not end the one that
+		// replaced it.
+		if subErr == nil && status != "active" && sub.ProviderSubscription != "" &&
+			evt.Payload.Subscription.ID != "" && evt.Payload.Subscription.ID != sub.ProviderSubscription {
 			apply = false
 		}
 		if apply && subErr == nil {
@@ -247,7 +391,19 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if apply {
-		if err := s.Store.UpdateSubscriptionStatus(r.Context(), garageID, status, evt.Payload.Subscription.ID, ""); err != nil {
+		var err error
+		if status == "cancelled" {
+			// Ended at Razorpay, for example from its dashboard: a garage whose
+			// last payment went through keeps the period it paid for.
+			var paidUntil *time.Time
+			if end := razorpayCurrentEnd(generic); wasActive && end.After(time.Now()) {
+				paidUntil = &end
+			}
+			err = s.Store.CancelSubscription(r.Context(), garageID, paidUntil)
+		} else {
+			err = s.Store.UpdateSubscriptionStatus(r.Context(), garageID, status, evt.Payload.Subscription.ID, "")
+		}
+		if err != nil {
 			_ = s.Store.DeleteSubscriptionEvent(r.Context(), evt.ID)
 			httputil.Error(w, 500, "internal", "could not update subscription")
 			return
@@ -273,6 +429,18 @@ func razorpayEntityStatus(generic map[string]any) string {
 	}
 	st, _ := sub["status"].(string)
 	return st
+}
+
+// razorpayCurrentEnd reads payload.subscription.entity.current_end, the end of
+// the billing cycle.
+func razorpayCurrentEnd(generic map[string]any) time.Time {
+	payload, _ := generic["payload"].(map[string]any)
+	sub, _ := payload["subscription"].(map[string]any)
+	ent, _ := sub["entity"].(map[string]any)
+	if v, _ := ent["current_end"].(float64); v > 0 {
+		return time.Unix(int64(v), 0)
+	}
+	return time.Time{}
 }
 
 // eventCreatedAt reads the unix timestamp Razorpay puts on the event.
@@ -313,7 +481,70 @@ func razorpayTargetStatus(event, entityStatus string) (string, bool) {
 	}
 }
 
-// POST /api/garages/{garageId}/billing/cancel (owner) → mark cancelled.
+// errStillCharging means Razorpay has not confirmed that a subscription ended.
+var errStillCharging = errors.New("razorpay subscription not stopped")
+
+// stopBilling ends a garage's Razorpay subscription and saves that. It returns
+// until when the garage has paid, nil if it has not, and whether Razorpay still
+// had a subscription to end. App Store subscriptions are not handled here.
+func (s *Server) stopBilling(ctx context.Context, sub store.Subscription) (accessUntil *time.Time, stopped bool, err error) {
+	accessUntil = sub.PaidUntil()
+	if sub.ProviderSubscription != "" {
+		cycleEnd, alreadyOver, err := s.stopRazorpaySubscription(ctx, sub.ProviderSubscription)
+		if err != nil {
+			return nil, false, fmt.Errorf("%w: %w", errStillCharging, err)
+		}
+		stopped = !alreadyOver
+		// A garage marked cancelled here while Razorpay kept charging has paid
+		// for the current cycle too.
+		paid := sub.Status == "active" || (sub.Status == "cancelled" && !alreadyOver)
+		if paid && cycleEnd.After(time.Now()) {
+			accessUntil = &cycleEnd
+		}
+	}
+	// Cancelling must not lift a suspension set by an admin.
+	if sub.Status != "suspended" {
+		if err := s.Store.CancelSubscription(ctx, sub.GarageID, accessUntil); err != nil {
+			return nil, stopped, err
+		}
+	}
+	return accessUntil, stopped, nil
+}
+
+// stopChargesForDeletion ends the Razorpay subscription of every garage that
+// goes away with this user's account. Garages with another owner keep theirs.
+// It is safe to repeat. stopped tells whether a subscription was ended now.
+func (s *Server) stopChargesForDeletion(ctx context.Context, userID string) (stopped bool, err error) {
+	subs, err := s.Store.RazorpaySubscriptionsOwnedOnlyBy(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	var errs []error
+	for _, sub := range subs {
+		var one bool
+		var err error
+		if sub.Status == "trialing" {
+			// Checkout was opened but never paid. The trial goes on if the
+			// owner keeps the account, and they can subscribe again.
+			_, _, err = s.stopRazorpaySubscription(ctx, sub.ProviderSubscription)
+			if err == nil {
+				err = s.Store.UnlinkTrialSubscription(ctx, sub.GarageID, sub.ProviderSubscription)
+			}
+		} else {
+			_, one, err = s.stopBilling(ctx, sub)
+		}
+		stopped = stopped || one
+		if err != nil {
+			errs = append(errs, fmt.Errorf("garage %s, subscription %s: %w", sub.GarageID, sub.ProviderSubscription, err))
+		} else if one {
+			s.Store.Audit(ctx, sub.GarageID, userID, "billing.cancel", "subscription", sub.ID, nil)
+		}
+	}
+	return stopped, errors.Join(errs...)
+}
+
+// POST /api/garages/{garageId}/billing/cancel (owner) → stops the
+// charges at Razorpay, then marks the garage cancelled. Paid time is kept.
 func (s *Server) cancelBilling(w http.ResponseWriter, r *http.Request) {
 	garageID := auth.GarageID(r.Context())
 	if auth.Role(r.Context()) != "owner" {
@@ -331,9 +562,21 @@ func (s *Server) cancelBilling(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, 400, "invalid_request", "cancel this subscription in your Apple ID settings")
 		return
 	}
-	_ = s.Store.UpdateSubscriptionStatus(r.Context(), garageID, "cancelled", sub.ProviderSubscription, sub.PlanCode)
-	s.Store.Audit(r.Context(), garageID, auth.UserID(r.Context()), "billing.cancel", "subscription", sub.ID, nil)
-	httputil.JSON(w, 200, map[string]string{"status": "cancelled"})
+	// Finish even if the app disconnects: Razorpay and our copy must agree.
+	ctx := context.WithoutCancel(r.Context())
+	accessUntil, _, err := s.stopBilling(ctx, sub)
+	if errors.Is(err, errStillCharging) {
+		slog.Error("razorpay subscription cancel failed", "garage", garageID, "subscription", sub.ProviderSubscription, "err", err)
+		httputil.Error(w, 502, "internal", "could not cancel the subscription, so it is still active. Please try again or contact support")
+		return
+	}
+	if err != nil {
+		slog.Error("cancelled at razorpay but not saved", "garage", garageID, "err", err)
+		httputil.Error(w, 500, "internal", "could not save the cancellation, please try again")
+		return
+	}
+	s.Store.Audit(ctx, garageID, auth.UserID(ctx), "billing.cancel", "subscription", sub.ID, nil)
+	httputil.JSON(w, 200, map[string]any{"status": "cancelled", "access_until": accessUntil})
 }
 
 // GET /api/admin/garages + POST suspend/unsuspend + GET metrics (superadmin).

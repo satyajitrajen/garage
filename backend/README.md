@@ -36,6 +36,7 @@ granular permissions, PostgreSQL storage. The Flutter app is its only client.
    | `CORS_ALLOWED_ORIGINS` | Comma-separated origins (default `*` for dev; set explicit origins in prod) | `https://app.example.com` |
    | `APP_BASE_URL` | Public app URL used in email links (default `http://localhost:8080`) | `https://app.example.com` |
    | `TRIAL_DAYS`   | Trial length for new garages (default 14) | `14`                                     |
+   | `FREE_UNTIL`   | `open` = free for every garage, no end date; a date = last free day (India time), set at least 30 days ahead; unset = no offer | `open` |
    | `SUPERADMIN_EMAILS` | Comma-separated owner emails promoted to superadmin on register | `owner@example.com` |
    | `SMTP_HOST/PORT/USER/PASS/FROM` | SMTP for verify/reset/invite mail; unset = log-only (dev) | `smtp.mailgun.org` |
    | `RAZORPAY_KEY_ID/KEY_SECRET/WEBHOOK_SECRET` | Razorpay credentials; unset = manual billing | — |
@@ -65,6 +66,12 @@ unreachable — use it as the readiness probe). The server sets 5s header /
 the App Store and Play Store need: `/privacy`, `/terms`, `/refunds`, `/support`
 and `/delete-account`. Contact email, prices and store links live in
 `site/src/site.config.js`.
+
+Deleting an account in the app cancels the Razorpay subscription of each garage
+it removes: at once when deletion is requested, retried hourly if Razorpay does
+not answer. The garage is not removed until that has worked (look for "charges
+not stopped" in the log). Requests that arrive by email from `/delete-account`
+are handled by hand: cancel the subscription in the Razorpay dashboard first.
 
 ```bash
 cd site && npm install
@@ -109,6 +116,7 @@ external needed. The first run downloads the Postgres binaries.
 | `GET`/`POST /api/invoices` · `PUT /api/invoices/{invoiceId}` | bearer + garage + `invoices.manage` | embeds items + payments; number immutable |
 | `POST /api/invoices/{invoiceId}/cancel` | bearer + garage + `invoices.manage` | only when unpaid and not already cancelled |
 | `POST /api/invoices/{invoiceId}/payments` | bearer + garage + `payments.record` | append-only; amount in (0, balanceDue + 0.01] |
+| `GET /bill/{token}` | none (rate-limited) | public HTML invoice for the customer; `token` is the invoice's `shareToken` |
 | `GET`/`POST /api/expenses` · `PUT`/`DELETE /api/expenses/{expenseId}` | bearer + garage + `expenses.manage` | expenseDate is a `YYYY-MM-DD` string |
 | `GET /api/catalog` | bearer + garage (any member) | the garage's saved price list (starts empty) |
 | `POST /api/catalog` · `PUT`/`DELETE /api/catalog/{itemId}` | bearer + garage + `jobcards.manage` | `{name, category, unitPrice, unit?, isLabour?, partNumber?, notes?}`; subscription-gated |
@@ -121,7 +129,7 @@ external needed. The first run downloads the Postgres binaries.
 | `GET /api/garages/{garageId}/billing` | bearer + garage | plan, status, trial window, Razorpay key id |
 | `POST /api/garages/{garageId}/billing/checkout` | bearer + garage | `{plan: monthly\|yearly}` → creates a Razorpay subscription (notes.garage_id) and returns `short_url` (hosted payment page) + `subscription_id`; manual instructions when unconfigured |
 | `POST /api/garages/{garageId}/billing/cancel` | bearer + garage, owner-only | mark subscription cancelled |
-| `POST /api/billing/webhooks/razorpay` | HMAC `X-Razorpay-Signature` | idempotent (event id dedupe); activated→active, halted/failed→past_due, cancelled→cancelled |
+| `POST /api/billing/webhooks/razorpay` | HMAC `X-Razorpay-Signature` | idempotent (dedupe on the `X-Razorpay-Event-Id` header); activated→active, halted/failed→past_due, cancelled→cancelled |
 | `GET /api/admin/garages` · `POST /api/admin/garages/{id}/suspend\|unsuspend` | superadmin | tenant list (paginated) + suspension (writes → 402, reads stay 200) |
 | `GET /api/admin/metrics` · `GET /api/admin/audit?garage_id=` | superadmin | tenant counts by status + audit trail |
 

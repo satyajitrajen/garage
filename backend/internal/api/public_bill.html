@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:title" content="{{.DocType}} {{.Number}}">
+<meta property="og:description" content="From {{.Garage.Name}}">
+<title>{{.DocType}} {{.Number}} · {{.Garage.Name}}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4f5;color:#1a1a1a;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 40px}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:16px;padding:20px}
+h1{font-size:20px;line-height:1.25;margin:0 0 4px}
+h2{font-size:14px;margin:20px 0 6px}
+p{margin:0}
+.muted{color:#63636b;font-size:13px}
+.split{display:flex;justify-content:space-between;gap:16px}
+.split>*{min-width:0;overflow-wrap:anywhere}
+.split>:last-child{text-align:right}
+hr{border:0;border-top:1px solid #e4e4e7;margin:16px 0}
+.badge{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600}
+.paid{background:#e3f5ea;color:#08713d}.partial,.pending{background:#fdf0dc;color:#8f4306}.cancelled{background:#ececee;color:#4b4b52}
+.item{padding:10px 0;border-bottom:1px solid #ececee}
+.row{padding:3px 0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.total{font-size:20px;font-weight:700;padding:8px 0}
+strong{font-weight:650}
+.text{white-space:pre-line;overflow-wrap:anywhere}
+.btn{display:block;width:100%;margin-top:12px;padding:14px;border-radius:12px;border:1px solid #e31e26;background:#fff;color:#c4161e;font:inherit;font-weight:650;text-align:center;text-decoration:none;cursor:pointer}
+.pay{background:#d71920;border-color:#d71920;color:#fff}
+.btn:focus-visible{outline:3px solid #1a1a1a;outline-offset:2px}
+@media print{body{background:#fff}main{max-width:none;padding:0}.card{border:0;padding:0}.actions{display:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="card">
+  <div class="split">
+    <div>
+      <h1>{{.Garage.Name}}</h1>
+      {{with .Address}}<p class="muted">{{.}}</p>{{end}}
+      {{with .Garage.Phone}}<p class="muted">Ph {{.}}</p>{{end}}
+      {{with .Garage.GSTIN}}<p class="muted">GSTIN {{.}}</p>{{end}}
+    </div>
+    <div>
+      <p class="muted">{{.DocType}}</p>
+      <p><strong>{{.Number}}</strong></p>
+      <p class="muted">{{.Date}}</p>
+      <span class="badge {{.Status}}">{{if eq .Status "paid"}}Paid in full{{else if eq .Status "partial"}}Partly paid{{else if eq .Status "cancelled"}}Cancelled{{else}}Payment due{{end}}</span>
+    </div>
+  </div>
+  <hr>
+  <div class="split">
+    <div>
+      <p class="muted">Billed to</p>
+      <p><strong>{{.Customer}}</strong></p>
+      {{with .CustomerGSTIN}}<p class="muted">GSTIN {{.}}</p>{{end}}
+      {{with .PlaceOfSupply}}<p class="muted">Place of supply: {{.}}</p>{{end}}
+    </div>
+    <div>
+      <p class="muted">Vehicle</p>
+      <p><strong>{{.Vehicle}}</strong></p>
+      <p class="muted">{{.VehicleName}} · {{.Km}} km</p>
+    </div>
+  </div>
+  <hr>
+  {{range .Items}}
+  <div class="item split">
+    <div><p><strong>{{.Name}}</strong></p><p class="muted">{{.Detail}}{{with .GST}} · {{.}}{{end}}</p></div>
+    <p class="num"><strong>{{.Amount}}</strong></p>
+  </div>
+  {{end}}
+  <div style="margin-top:12px">
+    {{range .Summary}}<div class="row split"><span class="muted">{{.Label}}</span><span class="num">{{.Value}}</span></div>{{end}}
+    <div class="total split"><span>Total</span><span class="num">{{.Total}}</span></div>
+    {{if ne .Status "cancelled"}}
+    <div class="row split"><span>Paid</span><span class="num">{{.Paid}}</span></div>
+    <div class="row split"><strong>Balance due</strong><strong class="num">{{.Due}}</strong></div>
+    {{with .DueDate}}<div class="row split"><span class="muted">Pay by</span><span>{{.}}</span></div>{{end}}
+    {{end}}
+  </div>
+  {{if .Payments}}<h2>Payments</h2>
+  {{range .Payments}}<div class="row split"><span class="muted">{{.Label}}</span><span class="num">{{.Value}}</span></div>{{end}}{{end}}
+  {{if .PlaceOfSupply}}<p class="muted" style="margin-top:16px">Tax payable on reverse charge: No</p>{{end}}
+  {{if eq .DocType "Bill of supply"}}<p class="muted" style="margin-top:16px">Composition taxable person, not eligible to collect tax on supplies</p>{{end}}
+  {{with .Notes}}<h2>Notes</h2><p class="muted text">{{.}}</p>{{end}}
+  {{with .Terms}}<h2>Terms &amp; Conditions</h2><p class="muted text">{{.}}</p>{{end}}
+</div>
+<div class="actions">
+  {{if .PayURL}}
+  <a class="btn pay" href="{{.PayURL}}">Pay {{.Due}} by UPI</a>
+  <p class="muted" style="margin-top:8px;text-align:center">Opens your UPI app on this phone. Or pay to UPI ID <strong>{{.Garage.UPIID}}</strong></p>
+  {{end}}
+  {{if eq .DocType "Tax invoice"}}<p class="muted" style="margin-top:12px;text-align:center">For your GST records, use the PDF invoice {{.Garage.Name}} sent you.</p>{{end}}
+  <button class="btn" id="print" type="button">Print or save as PDF</button>
+</div>
+</main>
+<script nonce="{{.Nonce}}">document.getElementById("print").addEventListener("click",function(){window.print()})</script>
+</body>
+</html>

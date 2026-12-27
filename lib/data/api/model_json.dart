@@ -77,6 +77,7 @@ Map<String, dynamic> maintenanceItemToJson(MaintenanceItem it) => {
   'taxPercent': it.taxPercent,
   'isLabour': it.isLabour,
   'partNumber': it.partNumber,
+  'hsnCode': it.hsnCode ?? '', // blank clears it, null would keep it
   'notes': it.notes,
   'assignedStaffId': it.assignedStaffId,
 };
@@ -97,6 +98,7 @@ MaintenanceItem maintenanceItemFromJson(Map<String, dynamic> j) =>
       taxPercent: _dbl(j['taxPercent']),
       isLabour: j['isLabour'] as bool,
       partNumber: _str(j, 'partNumber'),
+      hsnCode: _str(j, 'hsnCode'),
       notes: _str(j, 'notes'),
       assignedStaffId: _str(j, 'assignedStaffId'),
     );
@@ -111,6 +113,7 @@ Map<String, dynamic> customerToJson(Customer c) => {
   'email': c.email,
   'address': c.address,
   'gstin': c.gstin,
+  'stateCode': c.stateCode ?? '',
   'notes': c.notes,
   'createdAt': _instant(c.createdAt),
 };
@@ -123,6 +126,7 @@ Customer customerFromJson(Map<String, dynamic> j) => Customer(
   email: _str(j, 'email'),
   address: _str(j, 'address'),
   gstin: _str(j, 'gstin'),
+  stateCode: _str(j, 'stateCode'),
   notes: _str(j, 'notes'),
   createdAt: _instantFrom(j['createdAt'] as String),
 );
@@ -301,6 +305,7 @@ Map<String, dynamic> quotationToJson(Quotation q) => {
   'overallDiscount': q.overallDiscount,
   'taxPercent': q.taxPercent,
   'perItemTax': q.perItemTax,
+  'gstRules': q.gstRules,
   'validityDays': q.validityDays,
   'status': q.status.name,
   'notes': q.notes,
@@ -319,6 +324,10 @@ Quotation quotationFromJson(Map<String, dynamic> j) => Quotation(
   overallDiscount: _dbl(j['overallDiscount']),
   taxPercent: _dbl(j['taxPercent']),
   perItemTax: j['perItemTax'] == true,
+  // Older backends send none of these: legacy math.
+  gstRules: j['gstRules'] == null ? 0 : _int(j['gstRules']),
+  interState: j['interState'] == true,
+  placeOfSupply: _str(j, 'placeOfSupply') ?? '',
   validityDays: _int(j['validityDays']),
   status: _enumOr(
     QuotationStatus.values,
@@ -368,6 +377,7 @@ Map<String, dynamic> invoiceToJson(Invoice inv) => {
   'discountAmount': inv.discountAmount,
   'taxPercent': inv.taxPercent,
   'perItemTax': inv.perItemTax,
+  'gstRules': inv.gstRules,
   'invoiceDate': _instant(inv.invoiceDate),
   'dueDate': inv.dueDate == null ? null : _instant(inv.dueDate!),
   'cancelledAt': inv.cancelledAt == null ? null : _instant(inv.cancelledAt!),
@@ -389,6 +399,10 @@ Invoice invoiceFromJson(Map<String, dynamic> j) => Invoice(
   discountAmount: _dbl(j['discountAmount']),
   taxPercent: _dbl(j['taxPercent']),
   perItemTax: j['perItemTax'] == true,
+  // Older backends send none of these: legacy math.
+  gstRules: j['gstRules'] == null ? 0 : _int(j['gstRules']),
+  interState: j['interState'] == true,
+  placeOfSupply: _str(j, 'placeOfSupply') ?? '',
   payments: [
     for (final p in (j['payments'] as List? ?? []))
       paymentFromJson(p as Map<String, dynamic>),
@@ -398,6 +412,7 @@ Invoice invoiceFromJson(Map<String, dynamic> j) => Invoice(
   cancelledAt: _instantOpt(j, 'cancelledAt'),
   notes: _str(j, 'notes'),
   termsAndConditions: _str(j, 'termsAndConditions'),
+  shareToken: _str(j, 'shareToken'),
 );
 
 // ----- Expense -----
@@ -450,21 +465,29 @@ MaintenanceItem catalogItemFromJson(Map<String, dynamic> j) => MaintenanceItem(
   unit: j['unit'] as String,
   isLabour: j['isLabour'] as bool,
   partNumber: _str(j, 'partNumber'),
+  hsnCode: _str(j, 'hsnCode'),
   notes: _str(j, 'notes'),
 );
 
 // ----- Garage settings (snake_case, Phase 1 wire format) -----
 
-GarageProfile profileFromJson(Map<String, dynamic> j) => GarageProfile(
-  name: (j['name'] as String?) ?? '',
-  tagline: (j['tagline'] as String?) ?? '',
-  addressLine: (j['address_line'] as String?) ?? '',
-  city: (j['city'] as String?) ?? '',
-  phone: (j['phone'] as String?) ?? '',
-  email: (j['email'] as String?) ?? '',
-  gstin: (j['gstin'] as String?) ?? '',
-  upiId: (j['upi_id'] as String?) ?? '',
-);
+/// The profile out of a settings payload. The composition scheme sits next to
+/// `profile` there, because saving replaces that whole object and an older app
+/// would drop the flag.
+GarageProfile profileFromSettings(Map<String, dynamic> settings) {
+  final j = settings['profile'] as Map<String, dynamic>;
+  return GarageProfile(
+    name: (j['name'] as String?) ?? '',
+    tagline: (j['tagline'] as String?) ?? '',
+    addressLine: (j['address_line'] as String?) ?? '',
+    city: (j['city'] as String?) ?? '',
+    phone: (j['phone'] as String?) ?? '',
+    email: (j['email'] as String?) ?? '',
+    gstin: (j['gstin'] as String?) ?? '',
+    upiId: (j['upi_id'] as String?) ?? '',
+    compositionScheme: settings['composition_scheme'] == true,
+  );
+}
 
 Map<String, dynamic> profileToJson(GarageProfile p) => {
   'name': p.name,

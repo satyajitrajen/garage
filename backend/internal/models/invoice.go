@@ -20,4 +20,12 @@ type Invoice struct {
 	Notes              *string           `json:"notes"`
 	TermsAndConditions *string           `json:"termsAndConditions"`
 	CreatedAt          time.Time         `json:"createdAt"`
+	// GSTRules picks the tax math, see GSTRulesCurrent. The other two are set
+	// by the server from the garage's GSTIN and the customer.
+	GSTRules      int    `json:"gstRules"`
+	InterState    bool   `json:"interState"`
+	PlaceOfSupply string `json:"placeOfSupply"`
+	// ShareToken opens the public page /bill/{token}. Server-assigned; ignored
+	// on writes.
+	ShareToken string `json:"shareToken"`
 }
