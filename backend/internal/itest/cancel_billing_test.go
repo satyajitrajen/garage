@@ -12,6 +12,7 @@ import (
 	"garage-backend/internal/api"
 	"garage-backend/internal/auth"
 	"garage-backend/internal/config"
+	"garage-backend/internal/free"
 )
 
 // fakeRazorpay is one subscription that behaves as Razorpay documents it.
@@ -200,5 +201,20 @@ func TestCancelStopsRazorpay(t *testing.T) {
 	event("evt_c3", "sub_old", "subscription.cancelled", "cancelled")
 	if stored() != "active" {
 		t.Errorf("old subscription's event changed the status to %s", stored())
+	}
+
+	// The free offer: a failed renewal and a paid plan can still be stopped, but
+	// a garage without one has nothing to cancel and keeps its trial.
+	apiStore.Free, _ = free.Parse("open")
+	defer func() { apiStore.Free = free.Period{} }()
+	for _, ours := range []string{"past_due", "active"} {
+		start(ours, "active")
+		if code, _ := cancel(); code != 200 || fake.cancels != 1 || stored() != "cancelled" {
+			t.Errorf("%s in the offer: %d %d %s", ours, code, fake.cancels, stored())
+		}
+	}
+	start("trialing", "created")
+	if code, _ := cancel(); code != 400 || fake.cancels != 0 || stored() != "trialing" {
+		t.Errorf("trial in the offer: %d %d %s", code, fake.cancels, stored())
 	}
 }

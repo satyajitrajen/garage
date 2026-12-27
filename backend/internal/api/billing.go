@@ -19,6 +19,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"garage-backend/internal/auth"
+	"garage-backend/internal/free"
 	"garage-backend/internal/httputil"
 	"garage-backend/internal/store"
 )
@@ -32,36 +33,15 @@ func (s *Server) getBilling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, _ := s.Store.BillingState(r.Context(), garageID)
-	// Until the free period ends a garage without a paid plan is shown a trial
-	// that runs to that day. App versions that predate free_until count down to
-	// it, and no longer ask lapsed garages to renew.
-	status, trialEndsAt := sub.Status, sub.TrialEndsAt
-	var freeUntil *time.Time
+	status := sub.Status
 	accessUntil := sub.PaidUntil()
 	if accessUntil != nil {
 		// Versions that predate access_until would say access has stopped.
 		status = "active"
 	}
-	if s.Store.FreeNow() {
-		// Without an end date, older apps count down the notice we promise:
-		// always 30 days, until a real date is set.
-		ends := time.Now().Add(store.FreeNotice)
-		if !s.Store.FreeOpen {
-			ends = s.Store.FreeUntil
-			freeUntil = &ends
-		}
-		if status != "active" && status != "suspended" {
-			status = "trialing"
-			if trialEndsAt.Before(ends) {
-				trialEndsAt = ends
-			}
-		}
-	}
-	httputil.JSON(w, 200, map[string]any{
-		"plan_tier": sub.PlanCode, "status": status, "free_until": freeUntil,
-		"free_open":     s.Store.FreeOpen,
-		"access_until":  accessUntil,
-		"trial_ends_at": trialEndsAt, "current_period_end": sub.CurrentPeriodEnd,
+	out := map[string]any{
+		"plan_tier": sub.PlanCode, "status": status, "access_until": accessUntil,
+		"trial_ends_at": sub.TrialEndsAt, "current_period_end": sub.CurrentPeriodEnd,
 		"subscription_status":      st.SubscriptionStatus,
 		"provider_subscription_id": sub.ProviderSubscription,
 		"provider":                 sub.Provider,
@@ -70,7 +50,25 @@ func (s *Server) getBilling(w http.ResponseWriter, r *http.Request) {
 		"razorpay_key_id":          s.Config.RazorpayKeyID,
 		"price_monthly":            s.Config.PlanPriceMonthly,
 		"price_yearly":             s.Config.PlanPriceYearly,
-	})
+	}
+	paid := sub.Status == "active" && sub.ProviderSubscription != ""
+	if s.Store.Free.On(time.Now()) && !paid && st.SubscriptionStatus != "suspended" {
+		// What installed apps show: no trial countdown or prices while the offer is
+		// open, and a countdown once it has an end date.
+		out["is_free"], out["plan_tier"] = true, "free"
+		// subscription_status stays the garage's own: a failed renewal can still
+		// be cancelled.
+		out["status"], out["trial_ends_at"] = "active", nil
+		if end := s.Store.Free.End(); end != nil {
+			out["status"], out["trial_ends_at"] = "trialing", *end
+			if sub.Status == "trialing" && sub.TrialEndsAt.After(*end) {
+				out["trial_ends_at"] = sub.TrialEndsAt
+			}
+		}
+		out["price_monthly"], out["price_yearly"] = 0, 0
+		out["apple_product_monthly"], out["apple_product_yearly"] = "", ""
+	}
+	httputil.JSON(w, 200, out)
 }
 
 // POST /api/garages/{garageId}/billing/checkout {plan: monthly|yearly}
@@ -90,16 +88,8 @@ func (s *Server) createCheckout(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, 403, "forbidden", "owner only")
 		return
 	}
-	// Nobody should start paying for what is free. The app shows the message.
-	if s.Store.FreeNow() {
-		until := "right now"
-		if !s.Store.FreeOpen {
-			until = "until " + billDate(s.Store.FreeUntil)
-		}
-		httputil.JSON(w, 200, map[string]any{
-			"configured": false,
-			"message":    "NT Garage is free " + until + ". There is nothing to pay.",
-		})
+	if s.Store.Free.On(time.Now()) {
+		httputil.JSON(w, 200, map[string]any{"configured": false, "message": free.Message})
 		return
 	}
 	planID, totalCount := s.Config.RazorpayPlanMonthly, 120
@@ -554,6 +544,12 @@ func (s *Server) cancelBilling(w http.ResponseWriter, r *http.Request) {
 	sub, err := s.Store.SubscriptionByGarage(r.Context(), garageID)
 	if err != nil {
 		httputil.Error(w, 500, "internal", "could not load subscription")
+		return
+	}
+	// Installed apps show the cancel button to free garages too. One whose
+	// renewal failed does have a subscription to stop.
+	if s.Store.Free.On(time.Now()) && (sub.ProviderSubscription == "" || sub.Status == "trialing") {
+		httputil.Error(w, 400, "invalid_request", free.Message)
 		return
 	}
 	// App Store subscriptions can only be cancelled by the user in Apple's

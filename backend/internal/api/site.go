@@ -10,8 +10,9 @@ import (
 
 // siteHandler serves the public website (backend/site, built with Vite) from
 // dir for every path outside /api. Real files (JS, CSS, images) are served
-// as-is; any other path gets index.html so the React router can render
-// /privacy, /terms, etc. Returns nil when dir is empty or missing, so the
+// as-is; /privacy, /terms, etc. get their prerendered <path>.html, and unknown
+// paths get 404.html with a 404 status. A build without those files falls
+// back to index.html for the React router. Returns nil when dir is empty or missing, so the
 // API runs on its own in development and tests.
 func siteHandler(dir string) http.Handler {
 	if dir == "" {
@@ -41,6 +42,21 @@ func siteHandler(dir string) http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
+		if clean == "/" {
+			http.ServeFile(w, r, index)
+			return
+		}
+		page := filepath.Join(dir, filepath.FromSlash(clean)+".html")
+		if info, err := os.Stat(page); err == nil && !info.IsDir() {
+			http.ServeFile(w, r, page)
+			return
+		}
+		if body, err := os.ReadFile(filepath.Join(dir, "404.html")); err == nil {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write(body)
+			return
+		}
 		http.ServeFile(w, r, index)
 	})
 }

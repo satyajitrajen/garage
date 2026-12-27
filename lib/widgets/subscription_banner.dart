@@ -67,9 +67,9 @@ class _SubscriptionBannerState extends State<SubscriptionBanner> {
     if (b == null) return const SizedBox.shrink();
     final palette = context.palette;
     final status = (b['status'] as String?) ?? 'unknown';
-    if (status == 'active') return const SizedBox.shrink();
+    if (status == 'active' && !isFreeOffer(b)) return const SizedBox.shrink();
 
-    final bool urgent = status != 'trialing';
+    final bool urgent = status != 'trialing' && !isFreeOffer(b);
     int? daysLeft;
     if (status == 'trialing') {
       final end = DateTime.tryParse(
@@ -77,8 +77,8 @@ class _SubscriptionBannerState extends State<SubscriptionBanner> {
       )?.toLocal();
       if (end != null) daysLeft = AppDateFormatter.daysUntil(end);
     }
-    final open = status == 'trialing' && b['free_open'] == true;
-    final free = status == 'trialing' ? freeUntil(b) : null;
+    final free = freeUntil(b);
+    final open = isFreeOffer(b) && free == null;
     final text = open
         ? 'NT Garage is free. Nothing to pay.'
         : free != null && daysLeft != null && daysLeft >= 0

@@ -26,13 +26,14 @@ String subscriptionStatusLabel(String status) => switch (status) {
         : status[0].toUpperCase() + status.substring(1).replaceAll('_', ' '),
 };
 
-/// End of the free period in a billing response, null when there is none.
-DateTime? freeUntil(Map<String, dynamic>? billing) =>
-    DateTime.tryParse((billing?['free_until'] as String?) ?? '')?.toLocal();
+/// Whether this garage uses the app free now, with or without an end date.
+/// False for a garage with a paid plan.
+bool isFreeOffer(Map<String, dynamic>? billing) => billing?['is_free'] == true;
 
-/// Whether every garage may use the app free now, with or without an end date.
-bool isFreeOffer(Map<String, dynamic>? billing) =>
-    billing?['free_open'] == true || freeUntil(billing) != null;
+/// End of the free period in a billing response, null when it has none.
+DateTime? freeUntil(Map<String, dynamic>? billing) => isFreeOffer(billing)
+    ? DateTime.tryParse((billing?['trial_ends_at'] as String?) ?? '')?.toLocal()
+    : null;
 
 /// SaaS subscription screen: trial countdown, plan status, checkout, and
 /// cancel. On iOS plans are bought through Apple in-app purchase (App Store
@@ -344,7 +345,7 @@ class _BillingScreenState extends State<BillingScreen>
                 children: [
                   _statusCard(),
                   const SizedBox(height: 16),
-                  if (isFreeOffer(_billing) && !_isPaying)
+                  if (isFreeOffer(_billing))
                     _freeNote(_freeUntil)
                   else if (isOwner && AppleIapService.isSupported)
                     ..._applePlans()
@@ -537,10 +538,6 @@ class _BillingScreenState extends State<BillingScreen>
     ];
   }
 
-  /// Has a paid plan. Read from the garage's own state: `status` shows
-  /// garages without one as on trial during the free period.
-  bool get _isPaying => _billing?['subscription_status'] == 'active';
-
   Widget _freeNote(DateTime? end) => Text(
     end == null
         ? 'NT Garage is free for every garage, with all features. '
@@ -556,6 +553,11 @@ class _BillingScreenState extends State<BillingScreen>
 
   bool get _canCancel {
     if (_isApple) return false;
+    // Set active by hand, without a subscription to cancel.
+    if (isFreeOffer(_billing) &&
+        ((_billing?['provider_subscription_id'] as String?) ?? '').isEmpty) {
+      return false;
+    }
     // Not `status`: it hides a failed renewal in the free period, and stays
     // active for a cancelled plan until its paid time ends.
     final status = _billing?['subscription_status'] ?? _billing?['status'];
@@ -575,7 +577,7 @@ class _BillingScreenState extends State<BillingScreen>
     final plan = (b['plan_tier'] as String?) ?? 'trial';
     final trialRaw = b['trial_ends_at'];
     final trialEnds = trialRaw is String ? trialRaw : trialRaw?.toString();
-    final free = isFreeOffer(b) && status == 'trialing';
+    final free = isFreeOffer(b);
     final accessUntil = DateTime.tryParse(
       (b['access_until'] as String?) ?? '',
     )?.toLocal();

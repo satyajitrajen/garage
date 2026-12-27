@@ -1,3 +1,4 @@
+@import './fonts.css';
 /* NT Garage site — aligned to the app's Transit Red system: warm gray
    surfaces, near-black text, brand red #F01018 for primary actions. */
 :root {
@@ -392,14 +393,14 @@ a {
   margin: 6px 0 2px;
 }
 .ps-muted {
-  color: #6b7480;
+  color: #5b636e;
   font-size: 9.5px;
 }
 .ps-block {
   display: block;
 }
 .ps-trial {
-  background: #ef6c00;
+  background: #b45309;
   color: #fff;
   border-radius: 9px;
   padding: 6px 10px;
@@ -425,9 +426,9 @@ a {
   border-color: var(--red);
 }
 .ps-btn-green {
-  background: var(--green);
+  background: #15803d;
   color: #fff;
-  border-color: var(--green);
+  border-color: #15803d;
 }
 .ps-wide {
   margin-top: 4px;
@@ -449,10 +450,10 @@ a {
   font-size: 14px;
 }
 .ps-amber {
-  color: #e08600;
+  color: #a45a00;
 }
 .ps-green {
-  color: var(--green);
+  color: #15803d;
   font-size: 9.5px;
 }
 .ps-h {
@@ -478,7 +479,7 @@ a {
 }
 .ps-pill {
   background: #e4f4ea;
-  color: var(--green);
+  color: #15703a;
   font-weight: 700;
   font-size: 9px;
   padding: 2px 7px;
@@ -893,6 +894,9 @@ a.badge:hover {
   font-size: 1.15rem;
   font-weight: 600;
 }
+.contact-box a {
+  color: #c8161c;
+}
 .faqs details {
   border-bottom: 1px solid var(--line);
   padding: 14px 0;
@@ -1058,4 +1062,10 @@ a.badge:hover {
   * {
     transition: none !important;
   }
+}
+
+/* The free offer is one card. */
+.tiers.tiers-one {
+  grid-template-columns: minmax(0, 440px);
+  justify-content: center;
 }

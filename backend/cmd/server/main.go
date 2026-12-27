@@ -85,7 +85,7 @@ func main() {
 		Mail:     sender,
 		Notifier: notifier,
 	}
-	server.Store.FreeUntil, server.Store.FreeOpen = cfg.FreeUntil, cfg.FreeOpen
+	server.Store.Free = cfg.Free
 	if err := server.Store.SeedUnseededCatalogs(ctx); err != nil {
 		logger.Error("catalog seed failed", "err", err)
 		os.Exit(1)

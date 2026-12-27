@@ -2,10 +2,10 @@ package config
 
 import (
 	"errors"
+	"garage-backend/internal/free"
 	"os"
 	"strconv"
 	"strings"
-	"time"
 )
 
 type Config struct {
@@ -16,11 +16,8 @@ type Config struct {
 
 	AppBaseURL string
 	TrialDays  int
-	// FreeUntil is the end of the last day (India time) on which the app is
-	// free for every garage; zero when there is no such offer.
-	FreeUntil time.Time
-	// FreeOpen is that offer without an end date (FREE_UNTIL=open).
-	FreeOpen              bool
+	// Free is the offer period from FREE_UNTIL (see package free).
+	Free                  free.Period
 	SuperadminEmails      []string
 	SMTPHost              string
 	SMTPPort              int
@@ -94,15 +91,10 @@ func Load() (Config, error) {
 		AppleAPIBase:          os.Getenv("APPLE_API_BASE"),
 		FCMCredentials:        os.Getenv("FCM_CREDENTIALS"),
 	}
-	freeSetting := strings.TrimSpace(os.Getenv("FREE_UNTIL"))
-	if strings.EqualFold(freeSetting, "open") {
-		cfg.FreeOpen, freeSetting = true, ""
+	var err error
+	if cfg.Free, err = free.Parse(os.Getenv("FREE_UNTIL")); err != nil {
+		return Config{}, err
 	}
-	freeUntil, err := endOfDayIndia(freeSetting)
-	if err != nil {
-		return Config{}, errors.New("FREE_UNTIL must be \"open\" or a date like 2027-03-31")
-	}
-	cfg.FreeUntil = freeUntil
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
 	}
@@ -113,18 +105,6 @@ func Load() (Config, error) {
 		return Config{}, errors.New("JWT_SECRET must be at least 16 characters")
 	}
 	return cfg, nil
-}
-
-// endOfDayIndia parses YYYY-MM-DD into the last second of that day in India.
-func endOfDayIndia(date string) (time.Time, error) {
-	if date == "" {
-		return time.Time{}, nil
-	}
-	day, err := time.ParseInLocation("2006-01-02", date, time.FixedZone("IST", 5*3600+1800))
-	if err != nil {
-		return time.Time{}, err
-	}
-	return day.Add(24*time.Hour - time.Second), nil
 }
 
 func getenv(key, fallback string) string {

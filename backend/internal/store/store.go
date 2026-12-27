@@ -5,7 +5,7 @@ package store
 
 import (
 	"errors"
-	"time"
+	"garage-backend/internal/free"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -38,18 +38,9 @@ func IsOverpaid(err error) bool { return errors.Is(err, errOverpaid) }
 
 type Store struct {
 	Pool *pgxpool.Pool
-	// FreeUntil is the last moment of the launch offer: until then every
-	// garage may use the app without a plan. Zero means no offer.
-	FreeUntil time.Time
-	// FreeOpen is the same offer without an end date.
-	FreeOpen bool
+	// Free is the offer period in which no garage needs a plan.
+	Free free.Period
 }
-
-// FreeNotice is how far ahead garages are told that the offer ends.
-const FreeNotice = 30 * 24 * time.Hour
-
-// FreeNow reports whether the launch offer is running.
-func (s *Store) FreeNow() bool { return s.FreeOpen || time.Now().Before(s.FreeUntil) }
 
 func New(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }
 

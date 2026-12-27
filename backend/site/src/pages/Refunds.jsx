@@ -1,22 +1,17 @@
 import LegalPage, { Mail } from '../components/LegalPage.jsx'
-import { freeOpen, freeUntilText, site } from '../site.config.js'
+import { site } from '../site.config.js'
 
 export default function Refunds() {
-  const { appName, trialDays } = site
+  const { appName, noticeDays } = site
   return (
     <LegalPage
       title="Cancellation and refunds"
       intro={`How cancelling a ${appName} subscription works, and when you can get money back.`}
     >
-      <h2>Free use</h2>
+      <h2>Free offer</h2>
       <p>
-        {freeOpen
-          ? 'The app is currently free for every garage. We will tell you at least 30 days before a plan is needed. You'
-          : freeUntilText
-          ? `The app is free for every garage until ${freeUntilText}. Garages that join later get ${trialDays} days free. Both`
-          : `The first ${trialDays} days are free and`}{' '}
-        need no payment details. Nothing is charged unless
-        you subscribe.
+        {appName} is free right now and needs no payment details. We will tell you at least{' '}
+        {noticeDays} days before the offer ends. Nothing is charged unless you subscribe.
       </p>
 
       <h2>Cancelling</h2>

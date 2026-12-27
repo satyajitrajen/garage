@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { BillScreen, HomeScreen, JobScreen } from '../components/Phone.jsx'
 import StoreBadges from '../components/StoreBadges.jsx'
-import { freeNow, freeOpen, freeUntilText, rupees, site } from '../site.config.js'
+import { rupees, site } from '../site.config.js'
 
 const cards = [
   ['Job cards', 'Plate, KM, fuel, complaints and inspection in one place. Move the car through each stage with one tap.'],
@@ -19,12 +19,8 @@ const billing = [
 ]
 
 const faqs = [
-  freeOpen
-    ? ['Is it really free?', `Yes. Every garage can use every feature free, and no card is needed. If this changes, we will tell you at least 30 days before you need a plan, and your data stays viewable either way.`]
-    : freeUntilText
-    ? ['Is it really free?', `Yes. Every garage can use every feature free until ${freeUntilText}. No card is needed. After that you choose a plan if you want to keep adding records, and your data stays viewable either way.`]
-    : ['Do I need a card to start the trial?', `No. Create your garage and use everything free for ${site.trialDays} days.`],
-  ['Can my staff use it too?', `Yes. Invite them from Team logins and pick what each person may see and do. There is no extra charge per user, and a plan includes up to ${site.limits.paid.teamLogins} team logins.`],
+  ['Is NT Garage really free?', `Yes, every feature is free right now and you don't need a card. We will tell you at least ${site.noticeDays} days before that changes, and nothing is charged unless you choose a plan.`],
+  ['Can my staff use it too?', `Yes. Invite them from Team logins and pick what each person may see and do. There is no extra charge per user, with up to ${site.limits.paid.teamLogins} team logins.`],
   ['Does it work without a GSTIN?', 'Yes. Bills print as plain bills until you add your GSTIN in Garage settings.'],
   ['Can I use it on two phones?', 'Yes. Sign in with the same account and your records stay in sync.'],
 ]
@@ -136,61 +132,18 @@ export default function Home() {
 
       <section id="pricing" className="pricing wrap">
         <h2 className="center">
-          Simple pricing for
+          Free right now,
           <br />
-          garages of every size
+          for garages of every size
         </h2>
-        <p className="center muted">
-          {freeOpen
-            ? 'Free for every garage right now. We will tell you at least 30 days before you need one of the plans below.'
-            : freeUntilText
-            ? `Free for every garage until ${freeUntilText}. The plans below start after that.`
-            : 'Every plan includes every feature, with no extra charge per team login.'}
-        </p>
-        <div className="tiers">
-          <div className="tier">
-            <p className="tier-name">{freeNow ? 'Free for everyone' : 'Free trial'}</p>
-            <p className="tier-price">₹0</p>
-            <p className="muted">
-              {freeOpen ? 'No end date' : freeUntilText ? `Until ${freeUntilText}` : `${site.trialDays} days`}, no card
-              needed.
-            </p>
-            <a className="btn btn-outline" href="#download">
-              Start free
-            </a>
-            <ul className="ticks">
-              <li>All features</li>
-              <li>Up to {(freeNow ? site.limits.paid : site.limits.trial).billsPerMonth.toLocaleString('en-IN')} bills a month</li>
-              <li>Up to {(freeNow ? site.limits.paid : site.limits.trial).teamLogins} team logins</li>
-            </ul>
-          </div>
+        <p className="center muted">Every feature is included, with no card and nothing to pay.</p>
+        <div className="tiers tiers-one">
           <div className="tier tier-feature">
-            <p className="tier-flag">Best value</p>
-            <p className="tier-name">Yearly</p>
-            <p className="tier-price">
-              {rupees(site.prices.yearly)}
-              <span>/year</span>
-            </p>
-            <p>Two months free compared with monthly.</p>
+            <p className="tier-name">NT Garage</p>
+            <p className="tier-price">₹0</p>
+            <p>We will tell you at least {site.noticeDays} days before this changes.</p>
             <a className="btn btn-white" href="#download">
-              Choose yearly
-            </a>
-            <ul className="ticks">
-              <li>All features</li>
-              <li>Up to {site.limits.paid.billsPerMonth.toLocaleString('en-IN')} bills a month</li>
-              <li>Up to {site.limits.paid.teamLogins} team logins</li>
-              <li>Email support</li>
-            </ul>
-          </div>
-          <div className="tier">
-            <p className="tier-name">Monthly</p>
-            <p className="tier-price">
-              {rupees(site.prices.monthly)}
-              <span>/month</span>
-            </p>
-            <p className="muted">Cancel any time from the app.</p>
-            <a className="btn btn-outline" href="#download">
-              Choose monthly
+              Start free
             </a>
             <ul className="ticks">
               <li>All features</li>
@@ -201,7 +154,8 @@ export default function Home() {
           </div>
         </div>
         <p className="center muted small">
-          Billing by Razorpay. See <Link to="/refunds">cancellation and refunds</Link>.
+          The usual price is {rupees(site.prices.monthly)} a month or {rupees(site.prices.yearly)} a year. Nothing is
+          charged unless you choose a plan later.
         </p>
       </section>
 
@@ -225,7 +179,7 @@ export default function Home() {
             of your workshop
           </h2>
           <p className="center">
-            Free {freeOpen ? 'for every garage' : freeUntilText ? `until ${freeUntilText}` : `for ${site.trialDays} days`}. Set up your garage in two minutes.
+            Free right now, no card needed. Set up your garage in two minutes.
           </p>
           <StoreBadges />
           <div className="final-phone">

@@ -73,7 +73,7 @@ void main() {
       baseUrl: 'http://example.com',
       httpClient: MockClient((req) async => req.url.path.contains('/billing')
           ? http.Response(
-              '{"plan_tier":"trial","status":"trialing","trial_ends_at":"${end.toUtc().toIso8601String()}","free_until":"${end.toUtc().toIso8601String()}","subscription_status":"cancelled","provider":"razorpay","price_monthly":499,"price_yearly":4990}',
+              '{"plan_tier":"trial","status":"trialing","trial_ends_at":"${end.toUtc().toIso8601String()}","is_free":true,"subscription_status":"cancelled","provider":"razorpay","price_monthly":499,"price_yearly":4990}',
               200,
               headers: {'content-type': 'application/json'},
             )
@@ -110,18 +110,17 @@ void main() {
 
   testWidgets('free offer without an end date shows no countdown', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final end = DateTime.now().add(const Duration(days: 30));
     final api = ApiClient(
       baseUrl: 'http://example.com',
       httpClient: MockClient((req) async => req.url.path.contains('/billing')
           ? http.Response(
-              '{"plan_tier":"trial","status":"trialing","trial_ends_at":"${end.toUtc().toIso8601String()}","free_until":null,"free_open":true,"subscription_status":"cancelled","provider":"razorpay","price_monthly":499,"price_yearly":4990}',
+              '{"plan_tier":"free","status":"active","trial_ends_at":null,"is_free":true,"subscription_status":"past_due","provider_subscription_id":"sub_1","provider":"razorpay","price_monthly":499,"price_yearly":4990}',
               200,
               headers: {'content-type': 'application/json'},
             )
           : http.Response('no', 404)),
     );
-    final auth = AuthProvider(client: api, store: TokenStore());
+    final auth = _OwnerAuth(client: api, store: TokenStore());
     api.accessToken = 'tok';
     await auth.selectGarage('7b5b4b5a-4a91-400b-96dd-d8e8d260d1b1');
     await tester.pumpWidget(
@@ -149,6 +148,8 @@ void main() {
     expect(find.text('Free'), findsOneWidget);
     expect(find.textContaining('at least 30 days before'), findsOneWidget);
     expect(find.textContaining('days left'), findsNothing);
+    // A failed renewal can still be stopped.
+    expect(find.text('Cancel subscription'), findsOneWidget);
   });
 
   testWidgets('cancelling says charges stop and paid access stays', (tester) async {

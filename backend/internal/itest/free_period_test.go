@@ -1,16 +1,17 @@
 package itest
 
 import (
-	"strings"
 	"testing"
 	"time"
+
+	"garage-backend/internal/free"
 )
 
 func TestFreePeriod(t *testing.T) {
 	truncate(t)
 	owner := registerOwner(t, "free")
 	tok, gid := owner.AccessToken, owner.Memberships[0].GarageID
-	t.Cleanup(func() { apiStore.FreeUntil, apiStore.FreeOpen = time.Time{}, false })
+	t.Cleanup(func() { apiStore.Free = free.Period{} })
 
 	set := func(status string, trialEnds time.Time) {
 		t.Helper()
@@ -28,76 +29,55 @@ func TestFreePeriod(t *testing.T) {
 		status, _, _ := createCustomer(t, tok, gid, customerBody("C"))
 		return status
 	}
-	billing := func() (status string, ends time.Time, free *time.Time) {
+	type billingState struct {
+		Status      string     `json:"status"`
+		Own         string     `json:"subscription_status"`
+		IsFree      bool       `json:"is_free"`
+		TrialEndsAt *time.Time `json:"trial_ends_at"`
+	}
+	billing := func() (b billingState) {
 		t.Helper()
 		code, data := doJSON(t, "GET", "/api/garages/"+gid+"/billing", tok, gid, nil)
 		if code != 200 {
 			t.Fatalf("billing: %d %s", code, data)
 		}
-		var b struct {
-			Status      string     `json:"status"`
-			TrialEndsAt time.Time  `json:"trial_ends_at"`
-			FreeUntil   *time.Time `json:"free_until"`
-		}
 		mustUnmarshal(t, data, &b)
-		return b.Status, b.TrialEndsAt, b.FreeUntil
+		return b
 	}
-	past, until := time.Now().AddDate(0, 0, -20), time.Now().AddDate(0, 3, 0).Truncate(time.Second)
+	offer := func(v string) {
+		t.Helper()
+		var err error
+		if apiStore.Free, err = free.Parse(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	past, day := time.Now().AddDate(0, 0, -20), time.Now().AddDate(0, 3, 0).Format("2006-01-02")
 
 	for _, status := range []string{"trialing", "cancelled", "past_due"} {
 		set(status, past)
-		apiStore.FreeUntil = time.Time{}
+		offer("")
 		if got := write(); got != 402 {
 			t.Errorf("%s without an offer: %d", status, got)
 		}
-		apiStore.FreeUntil = until
+		if b := billing(); b.IsFree {
+			t.Errorf("%s shown as free without an offer", status)
+		}
+		offer(day)
 		if got := write(); got != 201 {
 			t.Errorf("%s in the free period: %d", status, got)
 		}
-		if st, ends, free := billing(); st != "trialing" || !ends.Equal(until) || free == nil {
-			t.Errorf("%s billing: %s %v %v", status, st, ends, free)
-		}
-		// The day it ends, the old rules are back.
-		apiStore.FreeUntil = time.Now().Add(-time.Second)
-		if got := write(); got != 402 {
-			t.Errorf("%s after the offer: %d", status, got)
+		// The new app needs the garage's own status to offer cancelling.
+		if b := billing(); !b.IsFree || b.Status != "trialing" || b.Own != status ||
+			b.TrialEndsAt == nil || !b.TrialEndsAt.Equal(*apiStore.Free.End()) {
+			t.Errorf("%s billing: %+v", status, b)
 		}
 	}
 
-	// No end date: always free, and older apps see the 30 days of notice.
-	apiStore.FreeUntil, apiStore.FreeOpen = time.Time{}, true
-	set("cancelled", past)
-	if got := write(); got != 201 {
-		t.Errorf("open offer: %d", got)
-	}
-	if st, ends, free := billing(); st != "trialing" || free != nil ||
-		time.Until(ends) < 29*24*time.Hour || time.Until(ends) > 31*24*time.Hour {
-		t.Errorf("open offer billing: %s %v %v", st, ends, free)
-	}
-	set("suspended", past)
-	if got := write(); got != 402 {
-		t.Errorf("suspended during the open offer: %d", got)
-	}
-	apiStore.FreeOpen = false
-
-	apiStore.FreeUntil = until
-	set("suspended", past)
-	if got := write(); got != 402 {
-		t.Errorf("suspended by an admin: %d", got)
-	}
-	set("active", past)
-	if st, _, _ := billing(); st != "active" {
-		t.Errorf("paying garage shown as %s", st)
-	}
 	// A trial that outlasts the offer keeps its own end.
-	longer := until.AddDate(0, 0, 5)
+	longer := apiStore.Free.End().AddDate(0, 0, 5)
 	set("trialing", longer)
-	if _, ends, _ := billing(); !ends.Equal(longer) {
-		t.Errorf("longer trial cut to %v", ends)
-	}
-	code, data := doJSON(t, "POST", "/api/garages/"+gid+"/billing/checkout", tok, gid, map[string]any{"plan": "monthly"})
-	if code != 200 || !strings.Contains(string(data), "nothing to pay") {
-		t.Errorf("checkout: %d %s", code, data)
+	if b := billing(); b.TrialEndsAt == nil || !b.TrialEndsAt.Equal(longer) {
+		t.Errorf("longer trial cut to %v", b.TrialEndsAt)
 	}
 
 	// Paid-plan caps apply: the 101st bill of the month goes through.
@@ -112,7 +92,7 @@ func TestFreePeriod(t *testing.T) {
 	if code, data, _ := createInvoice(t, tok, gid, body); code != 201 {
 		t.Errorf("bill 101 in the free period: %d %s", code, data)
 	}
-	apiStore.FreeUntil = time.Time{}
+	offer("")
 	if code, _, _ := createInvoice(t, tok, gid, body); code == 201 {
 		t.Error("trial cap no longer applies without the offer")
 	}

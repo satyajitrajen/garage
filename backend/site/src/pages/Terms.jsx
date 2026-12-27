@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import LegalPage, { Mail } from '../components/LegalPage.jsx'
-import { freeOpen, freeUntilText, rupees, site } from '../site.config.js'
+import { rupees, site } from '../site.config.js'
 
 export default function Terms() {
-  const { appName, company, trialDays, prices } = site
+  const { appName, company, noticeDays, prices } = site
   return (
     <LegalPage
       title="Terms of service"
@@ -25,26 +25,14 @@ export default function Terms() {
         </li>
       </ul>
 
-      <h2>Trial and subscription</h2>
+      <h2>Free offer and subscription</h2>
       <ul>
-        {freeOpen && (
-          <li>
-            {appName} is currently free for every garage with every feature. We will tell you at
-            least 30 days before a plan is needed, and we do not charge you unless you choose one.
-          </li>
-        )}
-        {freeUntilText && (
-          <li>
-            Until {freeUntilText}, {appName} is free for every garage with every feature. We do not
-            charge you when this period ends unless you choose a plan.
-          </li>
-        )}
         <li>
-          {freeOpen ? 'Once the free period ends, new' : 'New'} garages get a free {trialDays}-day trial with
-          every feature.
+          {appName} is free right now with every feature. We will tell you at least {noticeDays} days
+          before the free offer ends.
         </li>
         <li>
-          After the free period or trial, a subscription is needed to keep adding records: {rupees(prices.monthly)}{' '}
+          After the offer ends, a subscription is needed to keep adding records: {rupees(prices.monthly)}{' '}
           per month or {rupees(prices.yearly)} per year, unless a different price is shown when you
           subscribe.
         </li>
