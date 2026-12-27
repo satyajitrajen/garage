@@ -5,6 +5,7 @@ package store
 
 import (
 	"errors"
+	"garage-backend/internal/free"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -37,6 +38,8 @@ func IsOverpaid(err error) bool { return errors.Is(err, errOverpaid) }
 
 type Store struct {
 	Pool *pgxpool.Pool
+	// Free is the offer period in which no garage needs a plan.
+	Free free.Period
 }
 
 func New(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }

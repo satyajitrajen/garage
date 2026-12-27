@@ -3,7 +3,7 @@ import LegalPage, { Mail } from '../components/LegalPage.jsx'
 import { rupees, site } from '../site.config.js'
 
 export default function Terms() {
-  const { appName, company, trialDays, prices } = site
+  const { appName, company, noticeDays, prices } = site
   return (
     <LegalPage
       title="Terms of service"
@@ -25,11 +25,14 @@ export default function Terms() {
         </li>
       </ul>
 
-      <h2>Trial and subscription</h2>
+      <h2>Free offer and subscription</h2>
       <ul>
-        <li>New garages get a free {trialDays}-day trial with every feature.</li>
         <li>
-          After the trial, a subscription is needed to keep adding records: {rupees(prices.monthly)}{' '}
+          {appName} is free right now with every feature. We will tell you at least {noticeDays} days
+          before the free offer ends.
+        </li>
+        <li>
+          After the offer ends, a subscription is needed to keep adding records: {rupees(prices.monthly)}{' '}
           per month or {rupees(prices.yearly)} per year, unless a different price is shown when you
           subscribe.
         </li>

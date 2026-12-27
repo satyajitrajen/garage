@@ -2,16 +2,16 @@ import LegalPage, { Mail } from '../components/LegalPage.jsx'
 import { site } from '../site.config.js'
 
 export default function Refunds() {
-  const { appName, trialDays } = site
+  const { appName, noticeDays } = site
   return (
     <LegalPage
       title="Cancellation and refunds"
       intro={`How cancelling a ${appName} subscription works, and when you can get money back.`}
     >
-      <h2>Free trial</h2>
+      <h2>Free offer</h2>
       <p>
-        The first {trialDays} days are free and need no payment details. Nothing is charged unless
-        you subscribe.
+        {appName} is free right now and needs no payment details. We will tell you at least{' '}
+        {noticeDays} days before the offer ends. Nothing is charged unless you subscribe.
       </p>
 
       <h2>Cancelling</h2>

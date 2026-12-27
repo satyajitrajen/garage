@@ -15,18 +15,11 @@ const app = {
   "url": "https://garage.nexorytechnologies.com/",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Android, iOS",
-  "description": "Garage management app for car workshops: job cards, estimates, GST bills, payments, expenses and staff payroll. 14 days free, then ₹499 a month.",
+  "description": "Garage management app for car workshops: job cards, estimates, GST bills, payments, expenses and staff payroll. Free right now, no card needed.",
   "offers": [
     {
       "@type": "Offer",
-      "name": "Monthly",
-      "price": "499",
-      "priceCurrency": "INR"
-    },
-    {
-      "@type": "Offer",
-      "name": "Yearly",
-      "price": "4990",
+      "price": "0",
       "priceCurrency": "INR"
     }
   ],
@@ -38,9 +31,9 @@ const app = {
 }
 
 export const pages = [
-  {"path": "/", "file": "index.html", "title": "NT Garage — workshop management for car garages", "description": "Garage management app for car workshops: job cards, estimates, GST bills, payments, expenses and staff payroll. 14 days free, then ₹499 a month.", jsonLd: app},
+  {"path": "/", "file": "index.html", "title": "NT Garage — workshop management for car garages", "description": "Garage management app for car workshops: job cards, estimates, GST bills, payments, expenses and staff payroll. Free right now, no card needed.", jsonLd: app},
   {"path": "/privacy", "file": "privacy.html", "title": "Privacy policy — NT Garage", "description": "What NT Garage stores about your garage, staff and customers, why it is needed, and how to have it deleted."},
-  {"path": "/terms", "file": "terms.html", "title": "Terms of service — NT Garage", "description": "The terms for using the NT Garage app, including accounts, the free trial and subscriptions."},
+  {"path": "/terms", "file": "terms.html", "title": "Terms of service — NT Garage", "description": "The terms for using the NT Garage app, including accounts, the free offer and subscriptions."},
   {"path": "/refunds", "file": "refunds.html", "title": "Cancellation and refunds — NT Garage", "description": "How to cancel an NT Garage plan and when refunds apply."},
   {"path": "/support", "file": "support.html", "title": "Support — NT Garage", "description": "Get help with NT Garage: common questions, your account and data, and how to contact us."},
   {"path": "/delete-account", "file": "delete-account.html", "title": "Delete your account — NT Garage", "description": "How to delete your NT Garage account, what is deleted and what is kept."},

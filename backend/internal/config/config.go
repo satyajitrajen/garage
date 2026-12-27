@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"garage-backend/internal/free"
 	"os"
 	"strconv"
 	"strings"
@@ -13,8 +14,10 @@ type Config struct {
 	JWTSecret      string
 	AllowedOrigins []string
 
-	AppBaseURL            string
-	TrialDays             int
+	AppBaseURL string
+	TrialDays  int
+	// Free is the offer period from FREE_UNTIL (see package free).
+	Free                  free.Period
 	SuperadminEmails      []string
 	SMTPHost              string
 	SMTPPort              int
@@ -87,6 +90,10 @@ func Load() (Config, error) {
 		AppleProductYearly:    getenv("APPLE_PRODUCT_YEARLY", "com.nexory.garage.pro.yearly"),
 		AppleAPIBase:          os.Getenv("APPLE_API_BASE"),
 		FCMCredentials:        os.Getenv("FCM_CREDENTIALS"),
+	}
+	var err error
+	if cfg.Free, err = free.Parse(os.Getenv("FREE_UNTIL")); err != nil {
+		return Config{}, err
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")

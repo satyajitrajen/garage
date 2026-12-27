@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"garage-backend/internal/free"
 	"io"
 	"log/slog"
 	"net/http"
@@ -31,7 +32,7 @@ func (s *Server) getBilling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, _ := s.Store.BillingState(r.Context(), garageID)
-	httputil.JSON(w, 200, map[string]any{
+	out := map[string]any{
 		"plan_tier": sub.PlanCode, "status": sub.Status,
 		"trial_ends_at": sub.TrialEndsAt, "current_period_end": sub.CurrentPeriodEnd,
 		"subscription_status":      st.SubscriptionStatus,
@@ -42,7 +43,20 @@ func (s *Server) getBilling(w http.ResponseWriter, r *http.Request) {
 		"razorpay_key_id":          s.Config.RazorpayKeyID,
 		"price_monthly":            s.Config.PlanPriceMonthly,
 		"price_yearly":             s.Config.PlanPriceYearly,
-	})
+	}
+	paid := sub.Status == "active" && sub.ProviderSubscription != ""
+	if s.Store.Free.On(time.Now()) && !paid && st.SubscriptionStatus != "suspended" {
+		// What installed apps show: no trial countdown or prices while the offer is
+		// open, and a countdown once it has an end date.
+		out["is_free"], out["plan_tier"] = true, "free"
+		out["status"], out["subscription_status"], out["trial_ends_at"] = "active", "active", nil
+		if end := s.Store.Free.End(); end != nil {
+			out["status"], out["subscription_status"], out["trial_ends_at"] = "trialing", "trialing", *end
+		}
+		out["price_monthly"], out["price_yearly"] = 0, 0
+		out["apple_product_monthly"], out["apple_product_yearly"] = "", ""
+	}
+	httputil.JSON(w, 200, out)
 }
 
 // POST /api/garages/{garageId}/billing/checkout {plan: monthly|yearly}
@@ -60,6 +74,10 @@ func (s *Server) createCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 	if auth.Role(r.Context()) != "owner" {
 		httputil.Error(w, 403, "forbidden", "owner only")
+		return
+	}
+	if s.Store.Free.On(time.Now()) {
+		httputil.JSON(w, 200, map[string]any{"configured": false, "message": free.Message})
 		return
 	}
 	planID, totalCount := s.Config.RazorpayPlanMonthly, 120
@@ -323,6 +341,10 @@ func (s *Server) cancelBilling(w http.ResponseWriter, r *http.Request) {
 	sub, err := s.Store.SubscriptionByGarage(r.Context(), garageID)
 	if err != nil {
 		httputil.Error(w, 500, "internal", "could not load subscription")
+		return
+	}
+	if s.Store.Free.On(time.Now()) && sub.Status != "active" {
+		httputil.Error(w, 400, "invalid_request", free.Message)
 		return
 	}
 	// App Store subscriptions can only be cancelled by the user in Apple's

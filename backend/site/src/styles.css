@@ -1063,3 +1063,9 @@ a.badge:hover {
     transition: none !important;
   }
 }
+
+/* The free offer is one card. */
+.tiers.tiers-one {
+  grid-template-columns: minmax(0, 440px);
+  justify-content: center;
+}

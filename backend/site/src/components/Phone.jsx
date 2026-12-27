@@ -23,8 +23,7 @@ export function HomeScreen() {
       <div className="ps">
         <p className="ps-garage">Demo Auto Works</p>
         <p className="ps-muted">Thu, 08 Oct</p>
-        <div className="ps-trial">Trial: 14 days left</div>
-        <div className="ps-card" style={{ marginBottom: 8, padding: '10px 12px' }}>
+                <div className="ps-card" style={{ marginBottom: 8, padding: '10px 12px' }}>
           <span className="ps-muted ps-block">Customer</span>
           <b>Select customer</b>
           <span className="ps-muted ps-block" style={{ marginTop: 6 }}>

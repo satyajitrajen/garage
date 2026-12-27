@@ -68,11 +68,15 @@ func (s *Store) BillingState(ctx context.Context, garageID string) (GarageBillin
 const PastDueGracePeriod = 72 * time.Hour
 
 // Writable reports whether the garage may perform mutating calls.
-// trialing/active → yes; past_due within grace → yes; else no.
+// trialing/active → yes; past_due within grace → yes; else no. During a free
+// period only a garage suspended by an admin is blocked.
 func (s *Store) Writable(ctx context.Context, garageID string) (bool, string) {
 	st, err := s.BillingState(ctx, garageID)
 	if err != nil {
 		return false, "unknown"
+	}
+	if s.Free.On(time.Now()) && st.SubscriptionStatus != "suspended" {
+		return true, "active"
 	}
 	if st.SuspendedAt != nil || st.SubscriptionStatus == "suspended" || st.SubscriptionStatus == "cancelled" {
 		return false, st.SubscriptionStatus
@@ -100,10 +104,11 @@ func (s *Store) Writable(ctx context.Context, garageID string) (bool, string) {
 // for key ("invoices_per_month" or "staff"). A missing or zero cap does not block.
 func (s *Store) AssertPlanLimit(ctx context.Context, garageID, key string) error {
 	var raw []byte
+	// A free period gives everyone the paid plan's caps, not the trial's.
 	err := s.Pool.QueryRow(ctx,
 		`SELECT p.limits FROM subscriptions sub
-		 JOIN plans p ON p.code = sub.plan_code
-		 WHERE sub.garage_id = $1`, garageID).Scan(&raw)
+		 JOIN plans p ON p.code = CASE WHEN $2 AND sub.plan_code = 'trial' THEN 'yearly' ELSE sub.plan_code END
+		 WHERE sub.garage_id = $1`, garageID, s.Free.On(time.Now())).Scan(&raw)
 	if errors.Is(mapPGError(err), ErrNotFound) || len(raw) == 0 {
 		return nil
 	}
