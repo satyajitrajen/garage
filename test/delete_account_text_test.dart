@@ -41,11 +41,6 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(tester.takeException(), isNull);
-    // Let the fonts finish loading, which schedules one more frame.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
-    await tester.pumpAndSettle();
   });
 
   testWidgets('pending deletion says the subscription does not restart', (
@@ -55,10 +50,5 @@ void main() {
     expect(find.textContaining('does not restart'), findsOneWidget);
     expect(find.text('Cancel deletion'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    // Let the fonts finish loading, which schedules one more frame.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
-    await tester.pumpAndSettle();
   });
 }
