@@ -12,6 +12,7 @@ import '../models/invoice.dart';
 import '../models/maintenance_item.dart';
 import '../models/vehicle.dart';
 import '../theme/app_fonts.dart';
+import 'bill_parties.dart';
 import 'currency_formatter.dart';
 import 'date_formatter.dart';
 import 'grouped_number.dart';
@@ -44,8 +45,10 @@ Future<Uint8List> buildInvoicePdf({
     bold: await rootBundle.load('assets/google_fonts/Manrope-Bold.ttf'),
   );
   final cancelled = invoice.status == InvoiceStatus.cancelled;
+  final seller = sellerOnBill(invoice, profile);
+  customer = buyerOnBill(invoice, customer);
   final docType = billDocType(
-    profile,
+    seller,
     taxed: invoice.taxBreakdown.isNotEmpty,
   );
 
@@ -54,7 +57,7 @@ Future<Uint8List> buildInvoicePdf({
   final header = await _header(
     text,
     invoice,
-    profile,
+    seller,
     docType: docType,
     jobCardNumber: jobCardNumber,
   );
@@ -72,13 +75,13 @@ Future<Uint8List> buildInvoicePdf({
     ...await _footnote(text, 'Terms & Conditions', invoice.termsAndConditions),
   ];
 
-  final signature = profile.gstin.trim().isEmpty
+  final signature = seller.gstin.trim().isEmpty
       ? null
-      : await _signature(text, profile);
+      : await _signature(text, seller);
 
   final doc = pw.Document(
     title: '$docType ${invoice.invoiceNumber}',
-    author: profile.name,
+    author: seller.name,
   );
   doc.addPage(
     pw.MultiPage(

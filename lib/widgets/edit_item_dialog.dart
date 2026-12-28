@@ -15,9 +15,10 @@ Future<MaintenanceItem?> showEditItemDialog(
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
   final priceController = TextEditingController(text: fmt(item.unitPrice));
   final qtyController = TextEditingController(text: fmt(item.quantity));
-  final discountController = TextEditingController(
-    text: fmt(item.discountPercent),
-  );
+  // An estimate's rupee discount makes long percents like 3.7037037037. Shown
+  // short, and kept exact unless the user types another one.
+  final shownDiscount = fmt(double.parse(item.discountPercent.toStringAsFixed(2)));
+  final discountController = TextEditingController(text: shownDiscount);
   final hsnController = TextEditingController(text: item.hsnCode);
   final formKey = GlobalKey<FormState>();
 
@@ -34,7 +35,9 @@ Future<MaintenanceItem?> showEditItemDialog(
       item.copyWith(
         unitPrice: double.parse(priceController.text.trim()),
         quantity: double.parse(qtyController.text.trim()),
-        discountPercent: double.parse(discountController.text.trim()),
+        discountPercent: discountController.text.trim() == shownDiscount
+            ? item.discountPercent
+            : double.parse(discountController.text.trim()),
         hsnCode: hsnController.text.trim(),
       ),
     );

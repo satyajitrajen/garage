@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -326,19 +327,6 @@ func (s *Server) cancelDeleteMe(w http.ResponseWriter, r *http.Request) {
 // returns how many were deleted. An account waits while Razorpay has not
 // confirmed that its garages' subscriptions are over. Errors are logged per user, never fatal.
 func (s *Server) PurgeDueAccounts(ctx context.Context) int {
-	// Charges that could not be stopped when deletion was requested.
-	pending, err := s.Store.PendingAccountDeletions(ctx)
-	if err != nil {
-		slog.Error("list pending account deletions failed", "err", err)
-		return 0
-	}
-	charging := map[string]bool{}
-	for _, id := range pending {
-		if _, err := s.stopChargesForDeletion(ctx, id); err != nil {
-			charging[id] = true
-			slog.Error("charges not stopped for account deletion, will retry", "user", id, "err", err)
-		}
-	}
 	ids, err := s.Store.DueAccountDeletions(ctx, time.Now())
 	if err != nil {
 		slog.Error("list due account deletions failed", "err", err)
@@ -346,8 +334,11 @@ func (s *Server) PurgeDueAccounts(ctx context.Context) int {
 	}
 	n := 0
 	for _, id := range ids {
-		// Without the garage nobody could find or stop its subscription.
-		if charging[id] {
+		// Checked right before each deletion: deleting one owner can make the
+		// next one the only owner. Without the garage nobody could find or stop
+		// its subscription.
+		if _, err := s.stopChargesForDeletion(ctx, id); err != nil {
+			slog.Error("charges not stopped, account not deleted yet, will retry", "user", id, "err", err)
 			continue
 		}
 		garages, err := s.Store.DeleteUserAccount(ctx, id)
@@ -360,6 +351,20 @@ func (s *Server) PurgeDueAccounts(ctx context.Context) int {
 		}
 		slog.Info("account deleted", "user", id, "garages_deleted", len(garages))
 		n++
+	}
+	// Later deletions whose charges could not be stopped on request.
+	pending, err := s.Store.PendingAccountDeletions(ctx)
+	if err != nil {
+		slog.Error("list pending account deletions failed", "err", err)
+		return n
+	}
+	for _, id := range pending {
+		if slices.Contains(ids, id) {
+			continue // done above
+		}
+		if _, err := s.stopChargesForDeletion(ctx, id); err != nil {
+			slog.Error("charges not stopped for account deletion, will retry", "user", id, "err", err)
+		}
 	}
 	return n
 }

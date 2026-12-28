@@ -19,6 +19,18 @@ extension InvoiceStatusExtension on InvoiceStatus {
   }
 }
 
+/// The garage's legal details as they were when a bill was issued.
+typedef BillSeller = ({
+  String name,
+  String addressLine,
+  String city,
+  String gstin,
+  bool compositionScheme,
+});
+
+/// The customer's legal details as they were when a bill was issued.
+typedef BillBuyer = ({String name, String address, String gstin});
+
 class Invoice {
   final String id;
   final String invoiceNumber; // e.g. INV-2026-0101
@@ -53,6 +65,11 @@ class Invoice {
   /// server; null in mock mode and with servers that don't have the page yet.
   final String? shareToken;
 
+  /// Details frozen by the server when the bill was issued; null in mock mode
+  /// and with older servers. Read them through `sellerOnBill`/`buyerOnBill`.
+  final BillSeller? seller;
+  final BillBuyer? buyer;
+
   Invoice({
     required this.id,
     required this.invoiceNumber,
@@ -74,6 +91,8 @@ class Invoice {
     this.notes,
     this.termsAndConditions,
     this.shareToken,
+    this.seller,
+    this.buyer,
   }) : payments = payments ?? [],
        invoiceDate = invoiceDate ?? DateTime.now();
 
@@ -185,6 +204,8 @@ class Invoice {
           ? null
           : (termsAndConditions ?? this.termsAndConditions),
       shareToken: shareToken,
+      seller: seller,
+      buyer: buyer,
     );
   }
 }

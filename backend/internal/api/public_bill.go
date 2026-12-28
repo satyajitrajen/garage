@@ -125,6 +125,8 @@ func (s *Server) loadBillPage(r *http.Request, token string) (billPage, error) {
 }
 
 func newBillPage(inv models.Invoice, gs models.GarageSettings, customer models.Customer, vehicle models.Vehicle) billPage {
+	upi := gs.Profile // money goes to where the garage takes it today
+	gs, customer = inv.AsIssued(gs, customer)
 	profile := gs.Profile
 	money := models.InvoiceMoney{Discount: inv.DiscountAmount, TaxPercent: inv.TaxPercent, PerItemTax: inv.PerItemTax,
 		GSTRules: inv.GSTRules, InterState: inv.InterState, ByRate: map[float64]float64{}}
@@ -222,7 +224,7 @@ func newBillPage(inv models.Invoice, gs models.GarageSettings, customer models.C
 		if inv.DueDate != nil {
 			p.DueDate = billDate(*inv.DueDate)
 		}
-		p.PayURL = upiPayURL(profile, due)
+		p.PayURL = upiPayURL(upi, due)
 	}
 	return p
 }

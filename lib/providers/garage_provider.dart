@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../data/api/api_exception.dart';
@@ -709,21 +711,34 @@ class GarageProvider extends ChangeNotifier {
 
   /// Job cards have no bill-level discount, so an estimate's discount is
   /// carried over by spreading it across the lines as an extra per-line
-  /// discount %: every line's taxable amount shrinks by the same fraction,
-  /// which is exactly how the estimate applied it before tax. The job card
-  /// (and the invoice made from it) therefore totals what was approved.
+  /// discount %. The spread is worked out in whole paise, so the discounted
+  /// lines (which a bill rounds to paise) add up to exactly the amount the
+  /// customer approved before tax.
   static List<MaintenanceItem> itemsWithDocumentDiscount(
     List<MaintenanceItem> items,
     double discount,
   ) {
-    final gross = items.fold(0.0, (sum, i) => sum + i.taxableAmount);
+    final amounts = [for (final i in items) toPaise(i.taxableAmount)];
+    final gross = amounts.fold(0, (sum, paise) => sum + paise);
     if (discount <= 0 || gross <= 0) return List.of(items);
-    final keep = (1 - discount / gross).clamp(0.0, 1.0);
+    final target = math.max(gross - toPaise(discount), 0);
+    // Rounding the running total, not each line, leaves nothing over.
+    var before = 0, taken = 0;
     return [
-      for (final item in items)
-        item.copyWith(
-          discountPercent: 100 - (100 - item.discountPercent) * keep,
-        ),
+      for (final (i, item) in items.indexed)
+        () {
+          before += amounts[i];
+          final share = (before * (target / gross)).round() - taken;
+          taken += share;
+          return amounts[i] == 0
+              ? item
+              : item.copyWith(
+                  discountPercent: (100 - share / item.grossAmount).clamp(
+                    0.0,
+                    100.0,
+                  ),
+                );
+        }(),
     ];
   }
 

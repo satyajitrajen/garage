@@ -9,7 +9,7 @@ import (
 const invoiceColumns = `id, invoice_number, job_card_id, customer_id, vehicle_id, km_reading,
 	discount_amount, tax_percent, per_item_tax, invoice_date, due_date, cancelled_at, notes,
 	terms_and_conditions, created_at, share_token,
-	gst_rules, inter_state, place_of_supply`
+	gst_rules, inter_state, place_of_supply, seller, buyer`
 
 const paymentColumns = `id, invoice_id, customer_id, amount, mode, transaction_ref,
 	payment_date, notes, received_by`
@@ -20,7 +20,7 @@ func scanInvoice(row scanner) (models.Invoice, error) {
 		&inv.VehicleID, &inv.KmReading, &inv.DiscountAmount, &inv.TaxPercent, &inv.PerItemTax,
 		&inv.InvoiceDate, &inv.DueDate, &inv.CancelledAt, &inv.Notes,
 		&inv.TermsAndConditions, &inv.CreatedAt, &inv.ShareToken,
-		&inv.GSTRules, &inv.InterState, &inv.PlaceOfSupply)
+		&inv.GSTRules, &inv.InterState, &inv.PlaceOfSupply, &inv.Seller, &inv.Buyer)
 	return inv, mapPGError(err)
 }
 
@@ -230,12 +230,12 @@ func (s *Store) CreateInvoice(ctx context.Context, garageID string, inv models.I
 		`INSERT INTO invoices (garage_id, invoice_number, job_card_id, customer_id, vehicle_id,
 		                      km_reading, discount_amount, tax_percent, invoice_date, due_date,
 		                      notes, terms_and_conditions, per_item_tax,
-		                      gst_rules, inter_state, place_of_supply)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING `+invoiceColumns,
+		                      gst_rules, inter_state, place_of_supply, seller, buyer)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING `+invoiceColumns,
 		garageID, inv.InvoiceNumber, inv.JobCardID, inv.CustomerID, inv.VehicleID,
 		inv.KmReading, inv.DiscountAmount, inv.TaxPercent, inv.InvoiceDate, inv.DueDate,
 		inv.Notes, inv.TermsAndConditions, inv.PerItemTax, inv.GSTRules,
-		inv.InterState, inv.PlaceOfSupply))
+		inv.InterState, inv.PlaceOfSupply, inv.Seller, inv.Buyer))
 	if err != nil {
 		return models.Invoice{}, mapPGError(err)
 	}
@@ -270,12 +270,12 @@ func (s *Store) UpdateInvoice(ctx context.Context, garageID string, inv models.I
 		                        discount_amount=$7, tax_percent=$8, invoice_date=$9,
 		                        due_date=$10, notes=$11, terms_and_conditions=$12,
 		                        per_item_tax=$13, gst_rules=$14, inter_state=$15,
-		                        place_of_supply=$16
+		                        place_of_supply=$16, seller=$17, buyer=$18
 		 WHERE garage_id = $1 AND id = $2 RETURNING `+invoiceColumns,
 		garageID, inv.ID, inv.JobCardID, inv.CustomerID, inv.VehicleID, inv.KmReading,
 		inv.DiscountAmount, inv.TaxPercent, inv.InvoiceDate, inv.DueDate,
 		inv.Notes, inv.TermsAndConditions, inv.PerItemTax, inv.GSTRules,
-		inv.InterState, inv.PlaceOfSupply))
+		inv.InterState, inv.PlaceOfSupply, inv.Seller, inv.Buyer))
 	if err != nil {
 		return models.Invoice{}, mapPGError(err)
 	}

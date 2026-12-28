@@ -12,6 +12,7 @@ import '../../theme/app_dimens.dart';
 import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/phone_format.dart';
+import '../../utils/bill_parties.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/gst_rules.dart';
 import '../../utils/send_bill.dart';
@@ -51,9 +52,12 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
       );
     }
 
-    final customer = provider.getCustomerById(invoice.customerId);
+    final customer = buyerOnBill(
+      invoice,
+      provider.getCustomerById(invoice.customerId),
+    );
     final vehicle = provider.getVehicleById(invoice.vehicleId);
-    final profile = provider.profile;
+    final profile = sellerOnBill(invoice, provider.profile);
     final palette = context.palette;
     final docType = billDocType(
       profile,
@@ -63,7 +67,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
     final customerGstin = customer?.gstin?.trim();
     final notesText = invoice.notes?.trim() ?? '';
     final termsText = invoice.termsAndConditions?.trim() ?? '';
-    final payLink = upiPayLink(invoice, profile);
+    final payLink = upiPayLink(invoice, provider.profile);
     VoidCallback? send(BillAction action) =>
         _running != null ? null : () => _send(action, invoice);
 
