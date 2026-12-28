@@ -91,6 +91,7 @@ func newAppleHarness(t *testing.T, razorpayBase ...string) *appleHarness {
 			AppleProductYearly:  "com.nexory.garage.pro.yearly",
 			AppleAPIBase:        apple.URL,
 			RazorpayKeyID:       "rzp_key", RazorpayKeySecret: "rzp_secret", RazorpayAPIBase: base,
+			RazorpayWebhookSecret: webhookSecret,
 		},
 	}))
 	t.Cleanup(h.srv.Close)
@@ -219,4 +220,94 @@ func TestApplePurchaseStopsRazorpay(t *testing.T) {
 	fake.down = false
 	verify(200, "apple", "tx-1", 1)
 	verify(200, "apple", "tx-1", 1)
+}
+
+// Razorpay is stopped whatever our own status says: a checkout may be paid
+// before its webhook arrives, and a suspended garage is still charged.
+func TestApplePurchaseStopsRazorpayInEveryStatus(t *testing.T) {
+	for _, status := range []string{"trialing", "suspended", "past_due", "cancelled"} {
+		t.Run(status, func(t *testing.T) {
+			truncate(t)
+			fake := &fakeRazorpay{status: "active", end: time.Now().AddDate(0, 0, 20)}
+			rzp := httptest.NewServer(fake)
+			defer rzp.Close()
+			h := newAppleHarness(t, rzp.URL)
+			owner := registerOwner(t, "apple-any")
+			gid := owner.Memberships[0].GarageID
+			h.token.Store(gid)
+			if _, err := pool.Exec(ctx, `UPDATE subscriptions SET status=$2, provider='razorpay',
+				provider_subscription_id='sub_c' WHERE garage_id=$1`, gid, status); err != nil {
+				t.Fatal(err)
+			}
+			code, data := h.post(t, "/api/garages/"+gid+"/billing/apple", owner.AccessToken, gid,
+				map[string]string{"transaction_id": "tx-1"})
+			sub, err := store.New(pool).SubscriptionByGarage(ctx, gid)
+			if code != 200 || err != nil || fake.cancels != 1 || sub.Provider != "apple" ||
+				sub.ProviderSubscription != "tx-1" || sub.Status != "active" {
+				t.Fatalf("status %d body %s cancels %d sub %+v err %v", code, data, fake.cancels, sub, err)
+			}
+		})
+	}
+}
+
+// A purchase that belongs to another garage is refused before anything stops.
+func TestRefusedApplePurchaseKeepsRazorpay(t *testing.T) {
+	truncate(t)
+	fake := &fakeRazorpay{status: "active", end: time.Now().AddDate(0, 0, 20)}
+	rzp := httptest.NewServer(fake)
+	defer rzp.Close()
+	h := newAppleHarness(t, rzp.URL)
+	owner := registerOwner(t, "apple-dup")
+	gid := owner.Memberships[0].GarageID
+	other := registerOwner(t, "apple-dup2").Memberships[0].GarageID
+	h.token.Store(gid)
+	for id, link := range map[string][2]string{gid: {"razorpay", "sub_c"}, other: {"apple", "tx-1"}} {
+		if _, err := pool.Exec(ctx, `UPDATE subscriptions SET status='active', provider=$2,
+			provider_subscription_id=$3 WHERE garage_id=$1`, id, link[0], link[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code, data := h.post(t, "/api/garages/"+gid+"/billing/apple", owner.AccessToken, gid,
+		map[string]string{"transaction_id": "tx-1"})
+	sub, err := store.New(pool).SubscriptionByGarage(ctx, gid)
+	if code != 409 || err != nil || fake.cancels != 0 || sub.Provider != "razorpay" ||
+		sub.ProviderSubscription != "sub_c" || sub.Status != "active" {
+		t.Fatalf("status %d body %s cancels %d sub %+v err %v", code, data, fake.cancels, sub, err)
+	}
+}
+
+// An old checkout page paid after the move to the App Store is stopped, and
+// does not take over the garage's subscription.
+func TestLateRazorpayPaymentDoesNotReplaceApple(t *testing.T) {
+	truncate(t)
+	fake := &fakeRazorpay{status: "active", end: time.Now().AddDate(0, 0, 30), down: true}
+	rzp := httptest.NewServer(fake)
+	defer rzp.Close()
+	h := newAppleHarness(t, rzp.URL)
+	gid := registerOwner(t, "apple-late").Memberships[0].GarageID
+	if err := store.New(pool).SetAppleSubscription(ctx, gid, "tx-1", "yearly", "active", nil); err != nil {
+		t.Fatal(err)
+	}
+	old := ts
+	ts = h.srv
+	defer func() { ts = old }()
+	event := map[string]any{
+		"event": "subscription.activated", "created_at": time.Now().Add(time.Minute).Unix(),
+		"payload": map[string]any{"subscription": map[string]any{"entity": map[string]any{
+			"id": "sub_c", "status": "active", "notes": map[string]any{"garage_id": gid},
+		}}},
+	}
+	send := func(want, cancels int) {
+		t.Helper()
+		code, data := postWebhookEvent(t, "evt_late", event)
+		sub, err := store.New(pool).SubscriptionByGarage(ctx, gid)
+		if code != want || err != nil || fake.cancels != cancels || sub.Provider != "apple" ||
+			sub.ProviderSubscription != "tx-1" || sub.Status != "active" {
+			t.Fatalf("status %d body %s cancels %d sub %+v err %v", code, data, fake.cancels, sub, err)
+		}
+	}
+	send(500, 0) // Razorpay is down, so it must send the event again
+	fake.down = false
+	send(200, 1)
+	send(200, 1)
 }

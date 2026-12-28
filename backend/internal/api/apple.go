@@ -214,12 +214,24 @@ func (s *Server) applyAppleState(ctx context.Context, garageID string, st appleS
 	if err != nil {
 		return "", err
 	}
-	if sub.Provider == "razorpay" && sub.ProviderSubscription != "" &&
-		(sub.Status == "active" || sub.Status == "past_due") {
+	if sub.Provider == "razorpay" && sub.ProviderSubscription != "" {
 		if status != "active" {
 			// An old App Store purchase must not replace the plan in use.
 			return status, nil
 		}
+		// Check this before stopping anything: a refused purchase must not cost
+		// the garage the plan it has.
+		linked, err := s.Store.GarageIDByProviderSubscription(ctx, st.Tx.OriginalTransactionID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return "", err
+		}
+		if err == nil && linked != garageID {
+			return "", store.ErrDuplicate
+		}
+		// Finish even if the app disconnects: Razorpay and our copy must agree.
+		ctx = context.WithoutCancel(ctx)
+		// Whatever our status says: a checkout may be paid without us knowing
+		// yet, and a suspended garage is still charged.
 		if _, _, err := s.stopRazorpaySubscription(ctx, sub.ProviderSubscription); err != nil {
 			return "", fmt.Errorf("%w: %w", errOldPlanNotStopped, err)
 		}

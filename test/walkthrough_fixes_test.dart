@@ -19,16 +19,30 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('a paid garage is never offered a second plan', () {
-    Map<String, dynamic> plan(String status, String id) => {
+    Map<String, dynamic> plan(
+      String status,
+      String id, [
+      String provider = 'razorpay',
+    ]) => {
       'subscription_status': status,
       'provider_subscription_id': id,
+      'provider': provider,
     };
     expect(hasLivePlan(plan('active', 'sub_1')), isTrue);
-    expect(hasLivePlan(plan('past_due', 'sub_1')), isTrue);
+    expect(hasLivePlan(plan('active', 'tx-1', 'apple')), isTrue);
+    expect(hasLivePlan(plan('past_due', 'tx-1', 'apple')), isTrue);
     expect(hasLivePlan(plan('trialing', 'sub_1')), isFalse);
     expect(hasLivePlan(plan('cancelled', 'sub_1')), isFalse);
     expect(hasLivePlan(plan('active', '')), isFalse);
     expect(hasLivePlan(null), isFalse);
+
+    // A failed Razorpay renewal can be replaced from the iPhone app.
+    expect(hasLivePlan(plan('past_due', 'sub_1')), isFalse);
+    expect(outsidePaymentFailed(plan('past_due', 'sub_1')), isTrue);
+    expect(outsidePaymentFailed(plan('past_due', 'tx-1', 'apple')), isFalse);
+    expect(outsidePaymentFailed(plan('active', 'sub_1')), isFalse);
+    expect(outsidePaymentFailed(plan('past_due', '')), isFalse);
+    expect(outsidePaymentFailed(null), isFalse);
   });
 
   test('email and name fields switch autocorrect off', () {
@@ -59,6 +73,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     const gid = '7b5b4b5a-4a91-400b-96dd-d8e8d260d1b1';
     var patches = 0;
+    var fail = false;
     final member = {
       'user_id': 'u2',
       'name': 'Meena',
@@ -70,6 +85,15 @@ void main() {
     final api = ApiClient(
       baseUrl: 'http://example.com',
       httpClient: MockClient((req) async {
+        if (req.method == 'PATCH' && fail) {
+          return http.Response(
+            jsonEncode({
+              'error': {'code': 'conflict', 'message': 'not now'},
+            }),
+            409,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         if (req.method == 'PATCH') patches++;
         final body = req.method == 'PATCH'
             ? member
@@ -118,5 +142,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(patches, 1);
     expect(find.text('Save permissions'), findsNothing);
+
+    // Any failed action is explained in the sheet, where it can be seen.
+    fail = true;
+    await open();
+    await tester.ensureVisible(find.text('Deactivate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deactivate'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not now'), findsOneWidget); // not in a snack bar too
+    expect(find.text('Deactivate'), findsOneWidget);
+    final message = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Not now'),
+    );
+    expect(message.hitTestable(), findsOneWidget);
   });
 }

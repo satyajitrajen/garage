@@ -434,7 +434,10 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
   }
 
   Future<void> _toggleActive() async {
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await context.read<AuthProvider>().updateMember(
         userId: _userId,
@@ -449,7 +452,7 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       await widget.onChanged();
     } on ApiException catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+      setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -457,11 +460,7 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
 
   Future<void> _resetPassword() async {
     if (!context.read<AuthProvider>().isOwner) {
-      showAppSnackBar(
-        context,
-        'Only the owner can reset passwords.',
-        type: SnackBarType.error,
-      );
+      setState(() => _error = 'Only the owner can reset passwords.');
       return;
     }
     final password = await showFormSheet<String>(
@@ -471,7 +470,10 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       builder: (_, _) => const _PasswordDialog(),
     );
     if (password == null || !mounted) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await context.read<AuthProvider>().updateMember(
         userId: _userId,
@@ -481,7 +483,7 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       showAppSnackBar(context, 'Password reset.');
     } on ApiException catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+      setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -489,11 +491,7 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
 
   Future<void> _remove() async {
     if (!context.read<AuthProvider>().isOwner) {
-      showAppSnackBar(
-        context,
-        'Only the owner can remove members.',
-        type: SnackBarType.error,
-      );
+      setState(() => _error = 'Only the owner can remove members.');
       return;
     }
     final ok = await showDialog<bool>(
@@ -514,7 +512,10 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       ),
     );
     if (ok != true || !mounted) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await context.read<AuthProvider>().deleteMember(_userId);
       if (!mounted) return;
@@ -523,8 +524,10 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       await widget.onChanged();
     } on ApiException catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
-      setState(() => _saving = false);
+      setState(() {
+        _error = errorMessage(e);
+        _saving = false;
+      });
     }
   }
 

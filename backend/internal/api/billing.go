@@ -350,6 +350,23 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 	if apply {
 		sub, subErr := s.Store.SubscriptionByGarage(r.Context(), garageID)
 		wasActive = subErr == nil && sub.Status == "active"
+		// An old checkout page was paid after the garage moved to the App Store.
+		// Linking it would charge the garage twice, so end it instead.
+		if oldID := evt.Payload.Subscription.ID; subErr == nil && status == "active" && sub.Provider == "apple" &&
+			sub.ProviderSubscription != "" && oldID != "" && oldID != sub.ProviderSubscription {
+			apply = false
+			_, alreadyOver, err := s.stopRazorpaySubscription(context.WithoutCancel(r.Context()), oldID)
+			if err != nil {
+				slog.Error("razorpay subscription of an app store garage not stopped", "garage", garageID, "subscription", oldID, "err", err)
+				_ = s.Store.DeleteSubscriptionEvent(r.Context(), evt.ID)
+				httputil.Error(w, 500, "internal", "could not stop the replaced subscription")
+				return
+			}
+			if !alreadyOver {
+				slog.Error("razorpay subscription paid by an app store garage was stopped: refund it in the Razorpay dashboard",
+					"garage", garageID, "subscription", oldID)
+			}
+		}
 		// A failed payment must not pull a cancelled or admin-suspended
 		// garage back to past_due. A newer charge still clears suspension.
 		if subErr == nil && (sub.Status == "cancelled" || sub.Status == "suspended") &&
