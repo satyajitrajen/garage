@@ -92,6 +92,10 @@ func (s *Server) createQuotation(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if rc := s.applyQuotationGST(r.Context(), garageID, &q); rc.status != 0 {
+		httputil.Error(w, rc.status, rc.code, rc.message)
+		return
+	}
 	created, err := s.Store.CreateQuotation(r.Context(), garageID, q)
 	if errors.Is(err, store.ErrDuplicate) {
 		httputil.Error(w, 409, "conflict", "estimate number already exists, please save again")
@@ -133,6 +137,20 @@ func (s *Server) updateQuotation(w http.ResponseWriter, r *http.Request) {
 			httputil.Error(w, rc.status, rc.code, rc.message)
 			return
 		}
+	}
+	stored, err := s.Store.QuotationByID(r.Context(), garageID, q.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		httputil.Error(w, 404, "not_found", "quotation not found")
+		return
+	}
+	if err != nil {
+		httputil.Error(w, 500, "internal", "could not load quotation")
+		return
+	}
+	q.GSTRules = stored.GSTRules
+	if rc := s.applyQuotationGST(r.Context(), garageID, &q); rc.status != 0 {
+		httputil.Error(w, rc.status, rc.code, rc.message)
+		return
 	}
 	updated, err := s.Store.UpdateQuotation(r.Context(), garageID, q)
 	if errors.Is(err, store.ErrNotFound) {

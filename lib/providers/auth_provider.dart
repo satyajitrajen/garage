@@ -487,10 +487,15 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
-  Future<void> cancelBilling() async {
+  /// Stops the charges. Returns when the paid period ends, or null when no
+  /// paid time is left.
+  Future<DateTime?> cancelBilling() async {
     final gid = _garageId;
     if (gid == null || gid.isEmpty) throw StateError('No active garage');
-    await _client.post('/api/garages/$gid/billing/cancel');
+    final res = await _client.post('/api/garages/$gid/billing/cancel');
+    return DateTime.tryParse(
+      res is Map ? (res['access_until'] as String?) ?? '' : '',
+    )?.toLocal();
   }
 
   // ---------- SaaS team (login identities, distinct from staff roster) ----------

@@ -10,7 +10,6 @@ import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/contact_actions.dart';
 import '../../utils/currency_formatter.dart';
-import '../../utils/gst_lines.dart';
 import '../../utils/date_formatter.dart';
 import '../../utils/quantity_formatter.dart';
 import '../../widgets/status_badge.dart';
@@ -607,10 +606,10 @@ class _QuotationDetailScreenState extends State<QuotationDetailScreen> {
                       palette,
                       color: palette.paid,
                     ),
-                  for (final line in gstLines(quote.taxBreakdown))
+                  for (final line in quote.taxLines)
                     _buildSummaryLine(
-                      'Estimated ${line.key}',
-                      CurrencyFormatter.formatBill(line.value),
+                      'Estimated ${line.label}',
+                      CurrencyFormatter.formatBill(line.amount),
                       palette,
                     ),
                   const Divider(height: 20),

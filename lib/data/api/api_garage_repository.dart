@@ -90,7 +90,7 @@ class ApiGarageRepository implements GarageRepository {
 
   @override
   Future<GarageProfile> fetchProfile() async =>
-      profileFromJson((await _settings())['profile'] as Map<String, dynamic>);
+      profileFromSettings(await _settings());
 
   @override
   Future<AppConfig> fetchConfig() async =>
@@ -106,13 +106,11 @@ class ApiGarageRepository implements GarageRepository {
     final json =
         await _api.patch('/api/garages/$_garageId/settings', {
               'profile': profileToJson(profile),
+              'composition_scheme': profile.compositionScheme,
               ...configToPatchJson(config),
             })
             as Map<String, dynamic>;
-    return (
-      profileFromJson(json['profile'] as Map<String, dynamic>),
-      appConfigFromSettings(json),
-    );
+    return (profileFromSettings(json), appConfigFromSettings(json));
   }
 
   // ---------- Customers ----------

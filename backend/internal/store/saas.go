@@ -68,8 +68,9 @@ func (s *Store) BillingState(ctx context.Context, garageID string) (GarageBillin
 const PastDueGracePeriod = 72 * time.Hour
 
 // Writable reports whether the garage may perform mutating calls.
-// trialing/active → yes; past_due within grace → yes; else no. During a free
-// period only a garage suspended by an admin is blocked.
+// trialing/active → yes; past_due within grace → yes; cancelled until the paid
+// period ends → yes; else no. During a free period only a garage suspended by
+// an admin is blocked.
 func (s *Store) Writable(ctx context.Context, garageID string) (bool, string) {
 	st, err := s.BillingState(ctx, garageID)
 	if err != nil {
@@ -78,7 +79,12 @@ func (s *Store) Writable(ctx context.Context, garageID string) (bool, string) {
 	if s.Free.On(time.Now()) && st.SubscriptionStatus != "suspended" {
 		return true, "active"
 	}
-	if st.SuspendedAt != nil || st.SubscriptionStatus == "suspended" || st.SubscriptionStatus == "cancelled" {
+	// A cancelled plan works until the end of the period already paid for.
+	if st.SubscriptionStatus == "cancelled" {
+		sub, err := s.SubscriptionByGarage(ctx, garageID)
+		return err == nil && sub.PaidUntil() != nil, st.SubscriptionStatus
+	}
+	if st.SuspendedAt != nil || st.SubscriptionStatus == "suspended" {
 		return false, st.SubscriptionStatus
 	}
 	if st.SubscriptionStatus == "trialing" {

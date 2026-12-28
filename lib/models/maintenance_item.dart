@@ -46,29 +46,6 @@ extension ItemCategoryExtension on ItemCategory {
   }
 }
 
-/// Tax per GST rate for [items] taxed at their own rates, with a document
-/// discount spread pro-rata: each line's taxable amount is scaled by
-/// taxable / gross. Must match InvoiceMoney.Grand in the Go backend.
-Map<double, double> perItemTaxBreakdown(
-  List<MaintenanceItem> items,
-  double gross,
-  double taxable,
-) {
-  final factor = gross > 0 ? taxable / gross : 0.0;
-  final byRate = <double, double>{};
-  for (final item in items) {
-    if (item.taxPercent <= 0) continue;
-    byRate.update(
-      item.taxPercent,
-      (tax) => tax + item.taxAmount * factor,
-      ifAbsent: () => item.taxAmount * factor,
-    );
-  }
-  return Map.fromEntries(
-    byRate.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
-  );
-}
-
 class MaintenanceItem {
   final String id;
   final String name;
@@ -80,6 +57,9 @@ class MaintenanceItem {
   final double taxPercent; // e.g. 18.0 for 18% GST or 0
   final bool isLabour;
   final String? partNumber;
+
+  /// HSN code of a part or SAC of a labour line.
+  final String? hsnCode;
   final String? notes;
   final String? assignedStaffId;
 
@@ -94,6 +74,7 @@ class MaintenanceItem {
     this.taxPercent = 0.0,
     this.isLabour = false,
     this.partNumber,
+    this.hsnCode,
     this.notes,
     this.assignedStaffId,
   });
@@ -103,6 +84,10 @@ class MaintenanceItem {
   double get taxableAmount => grossAmount - discountAmount;
   double get taxAmount => taxableAmount * (taxPercent / 100);
   double get totalAmount => taxableAmount + taxAmount;
+
+  /// "HSN 851240" or "SAC 998714", null without a code.
+  String? get hsnLabel =>
+      (hsnCode ?? '').isEmpty ? null : '${isLabour ? 'SAC' : 'HSN'} $hsnCode';
 
   /// "10% off" for a discounted line (rounded to one decimal), else null.
   /// Shown under the line so Rate × Qty vs Amount is explained.
@@ -126,6 +111,7 @@ class MaintenanceItem {
     double? taxPercent,
     bool? isLabour,
     String? partNumber,
+    String? hsnCode,
     String? notes,
     String? assignedStaffId,
   }) {
@@ -140,6 +126,7 @@ class MaintenanceItem {
       taxPercent: taxPercent ?? this.taxPercent,
       isLabour: isLabour ?? this.isLabour,
       partNumber: partNumber ?? this.partNumber,
+      hsnCode: hsnCode ?? this.hsnCode,
       notes: notes ?? this.notes,
       assignedStaffId: assignedStaffId ?? this.assignedStaffId,
     );

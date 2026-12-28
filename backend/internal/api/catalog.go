@@ -34,6 +34,9 @@ func validateCatalogItem(ci *models.CatalogItem) string {
 	if ci.TaxPercent < 0 || ci.TaxPercent > 100 {
 		return "taxPercent must be between 0 and 100"
 	}
+	if msg := cleanHSN(ci.HSNCode); msg != "" {
+		return msg
+	}
 	if ci.Unit == "" {
 		ci.Unit = "Pcs"
 	}

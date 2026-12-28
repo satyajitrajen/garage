@@ -55,6 +55,7 @@ type GarageSettings struct {
 	InvoiceNotes             string    `json:"invoice_notes"`
 	InvoiceTerms             string    `json:"invoice_terms"`
 	DefaultReceivedBy        string    `json:"default_received_by"`
+	CompositionScheme        bool      `json:"composition_scheme"`
 }
 
 // DefaultSettings mirrors const AppConfig defaults in lib/data/app_config.dart.
@@ -63,7 +64,7 @@ func DefaultSettings(garageID string) GarageSettings {
 		GarageID:                 garageID,
 		Profile:                  Profile{Name: "My Garage"},
 		DefaultTaxPercent:        18,
-		TaxPercentOptions:        []float64{0, 5, 12, 18, 28},
+		TaxPercentOptions:        []float64{0, 5, 18},
 		InvoiceDueDays:           7,
 		QuotationValidityOptions: []int{7, 15, 30},
 		WorkingDaysPerMonth:      26,

@@ -241,6 +241,12 @@ func (s *Store) ChangeUserPassword(ctx context.Context, userID, newHash, keepTok
 	return tx.Commit(ctx)
 }
 
+// garagesOwnedOnlyBy selects the ids of the garages whose only owner is $1.
+const garagesOwnedOnlyBy = `SELECT m.garage_id FROM memberships m
+	WHERE m.user_id = $1 AND m.role = 'owner'
+	  AND NOT EXISTS (SELECT 1 FROM memberships o
+	                  WHERE o.garage_id = m.garage_id AND o.role = 'owner' AND o.user_id <> $1)`
+
 // DeleteUserAccount removes the user and every garage where they are the
 // only owner (garage data cascades). Garages with another owner keep running
 // without them. Returns the ids of the garages deleted.
@@ -262,11 +268,7 @@ func (s *Store) DeleteUserAccount(ctx context.Context, userID string) ([]string,
 		return nil, mapPGError(err)
 	}
 	rows, err := tx.Query(ctx,
-		`DELETE FROM garages g
-		 WHERE g.id IN (SELECT garage_id FROM memberships WHERE user_id = $1 AND role = 'owner')
-		   AND NOT EXISTS (SELECT 1 FROM memberships o
-		                   WHERE o.garage_id = g.id AND o.role = 'owner' AND o.user_id <> $1)
-		 RETURNING g.id`, userID)
+		`DELETE FROM garages WHERE id IN (`+garagesOwnedOnlyBy+`) RETURNING id`, userID)
 	if err != nil {
 		return nil, mapPGError(err)
 	}
@@ -311,10 +313,19 @@ func (s *Store) CancelAccountDeletion(ctx context.Context, userID string) error 
 	return mapPGError(err)
 }
 
+// PendingAccountDeletions lists users who asked for deletion, due or not.
+func (s *Store) PendingAccountDeletions(ctx context.Context) ([]string, error) {
+	return s.userIDs(ctx, `SELECT id FROM users WHERE deletion_scheduled_at IS NOT NULL`)
+}
+
 // DueAccountDeletions lists users whose scheduled deletion time has passed.
 func (s *Store) DueAccountDeletions(ctx context.Context, now time.Time) ([]string, error) {
-	rows, err := s.Pool.Query(ctx,
+	return s.userIDs(ctx,
 		`SELECT id FROM users WHERE deletion_scheduled_at IS NOT NULL AND deletion_scheduled_at <= $1`, now)
+}
+
+func (s *Store) userIDs(ctx context.Context, q string, args ...any) ([]string, error) {
+	rows, err := s.Pool.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}

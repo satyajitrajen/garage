@@ -61,8 +61,11 @@ class _DeletionPendingScreenState extends State<DeletionPendingScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Your account and the garages you solely own will be '
-                  'permanently deleted on $date. Cancel to keep everything '
-                  'as it is.',
+                  'permanently deleted on $date. Cancel to keep your account '
+                  'and all your records.\n\n'
+                  'If you paid online, that subscription is cancelled and does '
+                  'not restart. You keep the days you paid for and can '
+                  'subscribe again later.',
                   textAlign: TextAlign.center,
                 ),
                 if (_error != null) ...[

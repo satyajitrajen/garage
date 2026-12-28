@@ -2,6 +2,10 @@
 
 Character limits are Apple's; counts were checked when this was written.
 
+> **Launch offer:** these texts say the app is free with no end date, and promise 30 days' notice. Publish
+> them only once the server runs with `FREE_UNTIL=open`. To end the offer, set a date at least 30 days
+> ahead on the server and website, tell garages the same day, and update these texts.
+
 ## App information
 
 | Field | Value |
@@ -17,7 +21,7 @@ Character limits are Apple's; counts were checked when this was written.
 
 **Promotional text (170)**
 
-Run your car workshop from your phone: job cards, GST invoices, payments, expenses and staff payroll in one simple app. Try it free for 14 days.
+Run your car workshop from your phone: job cards, GST invoices, payments, expenses and staff payroll in one simple app. Free for every garage.
 
 **Keywords (100)**
 
@@ -56,15 +60,22 @@ STAFF, ATTENDANCE AND PAYROLL
 • Record salary advances and generate a monthly payslip
 • Give each team member their own login with the right permissions
 
+FREE FOR EVERY GARAGE
+Every garage can use every feature free. No card is needed. If this changes, we will tell you at least 30 days before you need a plan. You are never charged unless you choose one.
+
 SUBSCRIPTION
-NT Garage is free for 14 days. After the trial, continue with Garage Pro Monthly or Garage Pro Yearly. Payment is charged to your Apple ID at confirmation. The subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel it anytime in your Apple ID settings.
+If a plan is needed later, choose Garage Pro Monthly or Garage Pro Yearly. Payment is charged to your Apple ID at confirmation. The subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel it anytime in your Apple ID settings.
 
 Terms of Use: https://garage.nexorytechnologies.com/terms
 Privacy Policy: https://garage.nexorytechnologies.com/privacy
 
 **What's new**
 
-First release of NT Garage on the App Store.
+• NT Garage is now free for every garage
+• IGST for customers from other states, with place of supply on the bill
+• HSN and SAC codes on bills
+• Composition scheme support, with a bill of supply
+• Send the bill as a PDF, with a link to view it online
 
 ## URLs
 
@@ -84,7 +95,7 @@ First release of NT Garage on the App Store.
 ## App Review information
 
 - Sign-in required: yes. Provide a demo **owner** account (email + password) with sample data.
-- Notes: "NT Garage is a workshop management app for car garages. Sign in with the demo owner account. Subscriptions are on More → Subscription (or the trial banner on Home) and use in-app purchase. Push notifications are only used for subscription updates (activated, payment failed)."
+- Notes: "NT Garage is a workshop management app for car garages. Sign in with the demo owner account. The app is currently free for every garage, so More → Subscription shows the free period and no plans to buy. Plans use in-app purchase and return to that screen when the free period ends. Push notifications are only used for subscription updates (activated, payment failed)."
 
 ## App Privacy (nutrition label)
 

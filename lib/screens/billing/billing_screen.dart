@@ -26,6 +26,15 @@ String subscriptionStatusLabel(String status) => switch (status) {
         : status[0].toUpperCase() + status.substring(1).replaceAll('_', ' '),
 };
 
+/// Whether this garage uses the app free now, with or without an end date.
+/// False for a garage with a paid plan.
+bool isFreeOffer(Map<String, dynamic>? billing) => billing?['is_free'] == true;
+
+/// End of the free period in a billing response, null when it has none.
+DateTime? freeUntil(Map<String, dynamic>? billing) => isFreeOffer(billing)
+    ? DateTime.tryParse((billing?['trial_ends_at'] as String?) ?? '')?.toLocal()
+    : null;
+
 /// SaaS subscription screen: trial countdown, plan status, checkout, and
 /// cancel. On iOS plans are bought through Apple in-app purchase (App Store
 /// rule 3.1.1) and verified by the server. Elsewhere the server creates a
@@ -76,6 +85,9 @@ class _BillingScreenState extends State<BillingScreen>
     _iap?.events.removeListener(_onIapEvent);
     super.dispose();
   }
+
+  /// Last day of the free period the server is running, if any.
+  DateTime? get _freeUntil => freeUntil(_billing);
 
   bool get _isApple => (_billing?['provider'] as String?) == 'apple';
 
@@ -263,35 +275,47 @@ class _BillingScreenState extends State<BillingScreen>
     }
   }
 
+  bool _cancelling = false;
+
   Future<void> _cancel() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Cancel subscription?'),
         content: const Text(
-          'Writes will be blocked when the subscription lapses. You can resubscribe anytime.',
+          'You will not be charged again. You keep full access until the end of '
+          'the period you have paid for, and you can subscribe again anytime.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep'),
+            child: const Text('Keep plan'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Cancel'),
+            child: const Text('Cancel subscription'),
           ),
         ],
       ),
     );
     if (ok != true || !mounted) return;
+    setState(() => _cancelling = true);
     try {
-      await context.read<AuthProvider>().cancelBilling();
+      final until = await context.read<AuthProvider>().cancelBilling();
       if (!mounted) return;
-      showAppSnackBar(context, 'Subscription cancelled.');
+      showAppSnackBar(
+        context,
+        until == null
+            ? 'Subscription cancelled. You will not be charged again.'
+            : 'Subscription cancelled. You will not be charged again, and you '
+                  'have full access until ${AppDateFormatter.formatDate(until)}.',
+      );
       await _load();
     } on ApiException catch (e) {
       if (!mounted) return;
       showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
     }
   }
 
@@ -321,7 +345,9 @@ class _BillingScreenState extends State<BillingScreen>
                 children: [
                   _statusCard(),
                   const SizedBox(height: 16),
-                  if (isOwner && AppleIapService.isSupported)
+                  if (isFreeOffer(_billing))
+                    _freeNote(_freeUntil)
+                  else if (isOwner && AppleIapService.isSupported)
                     ..._applePlans()
                   else if (isOwner && _isApple)
                     Text(
@@ -354,20 +380,22 @@ class _BillingScreenState extends State<BillingScreen>
                       price: _price('price_yearly'),
                       per: 'year',
                     ),
-                    // Only a live paid plan can be cancelled; during the
-                    // trial there is nothing to cancel.
-                    if (_canCancel) ...[
-                      const SizedBox(height: 16),
-                      OutlinedButton(
-                        onPressed: _cancel,
-                        child: const Text('Cancel subscription'),
-                      ),
-                    ],
                   ] else
                     Text(
                       'Only the workshop owner can change the subscription.',
                       style: AppFonts.body(color: Theme.of(context).hintColor),
                     ),
+                  // Only a live paid plan can be cancelled; during the trial
+                  // there is nothing to cancel.
+                  if (isOwner && _canCancel) ...[
+                    const SizedBox(height: 16),
+                    OutlinedButton(
+                      onPressed: _cancelling ? null : _cancel,
+                      child: Text(
+                        _cancelling ? 'Cancelling…' : 'Cancel subscription',
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -510,9 +538,29 @@ class _BillingScreenState extends State<BillingScreen>
     ];
   }
 
+  Widget _freeNote(DateTime? end) => Text(
+    end == null
+        ? 'NT Garage is free for every garage, with all features. '
+              'There is nothing to pay and no card is needed. If this changes, '
+              'we will tell you at least 30 days before you need a plan.'
+        : 'NT Garage is free for every garage until '
+              '${AppDateFormatter.formatDate(end)}, with all features. '
+              'There is nothing to pay and no card is needed. After that you '
+              'can choose a plan to keep adding records; your data stays '
+              'viewable either way.',
+    style: AppFonts.body(color: Theme.of(context).hintColor),
+  );
+
   bool get _canCancel {
     if (_isApple) return false;
-    final status = (_billing?['status'] as String?) ?? '';
+    // Set active by hand, without a subscription to cancel.
+    if (isFreeOffer(_billing) &&
+        ((_billing?['provider_subscription_id'] as String?) ?? '').isEmpty) {
+      return false;
+    }
+    // Not `status`: it hides a failed renewal in the free period, and stays
+    // active for a cancelled plan until its paid time ends.
+    final status = _billing?['subscription_status'] ?? _billing?['status'];
     return status == 'active' || status == 'past_due';
   }
 
@@ -529,8 +577,19 @@ class _BillingScreenState extends State<BillingScreen>
     final plan = (b['plan_tier'] as String?) ?? 'trial';
     final trialRaw = b['trial_ends_at'];
     final trialEnds = trialRaw is String ? trialRaw : trialRaw?.toString();
+    final free = isFreeOffer(b);
+    final accessUntil = DateTime.tryParse(
+      (b['access_until'] as String?) ?? '',
+    )?.toLocal();
+    final ending = accessUntil != null && !free;
     String subtitle = 'Plan: $plan';
-    if (trialEnds != null &&
+    if (ending) {
+      subtitle =
+          'Full access until ${AppDateFormatter.formatDate(accessUntil)}. '
+          'You will not be charged again.';
+    } else if (free && _freeUntil == null) {
+      subtitle = 'All features, nothing to pay';
+    } else if (trialEnds != null &&
         trialEnds.isNotEmpty &&
         trialEnds != 'null' &&
         status == 'trialing') {
@@ -543,13 +602,13 @@ class _BillingScreenState extends State<BillingScreen>
           subtitle = 'Trial ends today';
         } else {
           subtitle =
-              'Trial ends ${AppDateFormatter.formatDate(end)}'
+              '${free ? 'Free until' : 'Trial ends'} ${AppDateFormatter.formatDate(end)}'
               ' ($left day${left == 1 ? '' : 's'} left)';
         }
       }
     }
     Color dot = Colors.green;
-    if (status == 'trialing') dot = Colors.orange;
+    if (ending || (status == 'trialing' && !free)) dot = Colors.orange;
     if (status == 'past_due' ||
         status == 'cancelled' ||
         status == 'suspended') {
@@ -559,7 +618,11 @@ class _BillingScreenState extends State<BillingScreen>
       child: ListTile(
         leading: Icon(Icons.circle, color: dot, size: 14),
         title: Text(
-          'Status: ${subscriptionStatusLabel(status)}',
+          'Status: ${free
+              ? 'Free'
+              : ending
+              ? 'Cancelled'
+              : subscriptionStatusLabel(status)}',
           style: AppFonts.body(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(subtitle),

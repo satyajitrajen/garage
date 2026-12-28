@@ -99,6 +99,9 @@ func validateItemNumbers(it models.MaintenanceItem) (string, int) {
 	if it.TaxPercent < 0 || it.TaxPercent > 100 {
 		return "taxPercent must be between 0 and 100", 400
 	}
+	if msg := cleanHSN(it.HSNCode); msg != "" {
+		return msg, 400
+	}
 	if !models.ValidValue(it.Category, models.ItemCategories...) {
 		return "invalid category \"" + it.Category + "\"", 400
 	}

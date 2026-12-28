@@ -2,6 +2,10 @@
 
 Character limits are Google Play's. The App Store version is in [app-store-listing.md](app-store-listing.md).
 
+> **Launch offer:** these texts say the app is free with no end date, and promise 30 days' notice. Publish
+> them only once the server runs with `FREE_UNTIL=open`. To end the offer, set a date at least 30 days
+> ahead on the server and website, tell garages the same day, and update these texts.
+
 ## App details
 
 | Field | Value |
@@ -56,14 +60,18 @@ NT Garage is workshop management built for independent car garages in India. Rep
 • Record salary advances and generate a monthly payslip
 • Give each team member their own login with the right permissions
 
-FREE 14-DAY TRIAL
-Register your garage and use every feature free for 14 days. After the trial, continue with Garage Pro Monthly or Yearly.
+FREE FOR EVERY GARAGE
+Register your garage and use every feature free. No card is needed. If this changes, we will tell you at least 30 days before you need a plan. You are never charged unless you choose one.
 
 Made in India by Nexory Technologies.
 
 **Release notes (500)**
 
-First release of NT Garage on Google Play.
+• NT Garage is now free for every garage
+• IGST for customers from other states, with place of supply on the bill
+• HSN and SAC codes on bills
+• Composition scheme support, with a bill of supply
+• Send the bill as a PDF, with a link to view it online
 
 ## Graphics
 
@@ -77,7 +85,7 @@ First release of NT Garage on Google Play.
 ## App content (policy declarations)
 
 - **Privacy policy:** URL above.
-- **App access:** login required. Give reviewers a demo owner account (email + password) with sample data, plus the note: "Sign in with the demo owner account. Subscriptions are on More → Subscription."
+- **App access:** login required. Give reviewers a demo owner account (email + password) with sample data, plus the note: "Sign in with the demo owner account. The app is currently free for every garage; More → Subscription shows this."
 - **Ads:** none.
 - **Account deletion:** in-app at More → Delete account. Google also requires a **web link** where users can request deletion without the app; add a page such as `garage.nexorytechnologies.com/delete-account` and enter it.
 - **Government / financial / health features:** none. It issues invoices but is not a financial service.

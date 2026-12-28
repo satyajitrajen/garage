@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../widgets/gst_widgets.dart';
 import '../../models/customer.dart';
 import '../../models/vehicle.dart';
 import '../../models/invoice.dart';
@@ -12,7 +13,6 @@ import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/quantity_formatter.dart';
-import '../../utils/gst_lines.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../maintenance/add_maintenance_screen.dart';
 import 'invoice_preview_screen.dart';
@@ -162,15 +162,17 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
     final palette = context.palette;
     final discount = double.tryParse(_discountController.text.trim()) ?? 0.0;
     // Preview through the model so the summary matches the saved invoice.
-    final draft = Invoice(
-      id: '',
-      invoiceNumber: '',
-      customerId: widget.customer.id,
-      vehicleId: widget.vehicle.id,
-      kmReading: 0,
-      items: _items,
-      discountAmount: discount,
-      perItemTax: true,
+    final draft = context.read<GarageProvider>().withGst(
+      Invoice(
+        id: '',
+        invoiceNumber: '',
+        customerId: widget.customer.id,
+        vehicleId: widget.vehicle.id,
+        kmReading: 0,
+        items: _items,
+        discountAmount: discount,
+        perItemTax: true,
+      ),
     );
     final partsSubtotal = draft.partsSubtotal;
     final labourSubtotal = draft.labourSubtotal;
@@ -367,10 +369,10 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                       ),
                       const SizedBox(height: 4),
                     ],
-                    for (final line in gstLines(draft.taxBreakdown)) ...[
+                    for (final line in draft.taxLines) ...[
                       _buildRow(
-                        '${line.key}:',
-                        CurrencyFormatter.formatBill(line.value),
+                        '${line.label}:',
+                        CurrencyFormatter.formatBill(line.amount),
                         palette,
                       ),
                       const SizedBox(height: 4),
@@ -405,6 +407,7 @@ class _CreateInvoiceScreenState extends State<CreateInvoiceScreen> {
                   ],
                 ),
               ),
+              GstWarnings(items: draft.items, customer: widget.customer),
               const SizedBox(height: 28),
 
               // Save Action Button

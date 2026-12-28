@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 
+import '../../utils/gst_rules.dart';
 import '../../widgets/form_surfaces.dart';
 import '../../data/api/api_exception.dart';
 import '../../data/app_config.dart';
@@ -27,9 +28,7 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
   late List<double> _taxOptions;
   bool _isSaving = false;
 
-  static final _gstinPattern = RegExp(
-    r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$',
-  );
+  late bool _composition;
 
   @override
   void initState() {
@@ -55,6 +54,7 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
       'notes': TextEditingController(text: c.invoiceNotes),
       'terms': TextEditingController(text: c.invoiceTerms),
     };
+    _composition = p.compositionScheme;
     _defaultTax = c.defaultTaxPercent;
     _taxOptions = List.of(c.taxPercentOptions);
   }
@@ -88,6 +88,7 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
       email: _t('email'),
       gstin: _t('gstin').toUpperCase(),
       upiId: _t('upi'),
+      compositionScheme: _composition,
     );
     final config = AppConfig(
       defaultTaxPercent: _defaultTax,
@@ -266,11 +267,7 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
               'GSTIN',
               icon: Icons.receipt_long_rounded,
               caps: TextCapitalization.characters,
-              validator: (v) {
-                final s = (v ?? '').trim().toUpperCase();
-                if (s.isEmpty || _gstinPattern.hasMatch(s)) return null;
-                return 'Enter a valid 15-character GSTIN';
-              },
+              validator: validateGstin,
             ),
             _field(
               'upi',
@@ -282,7 +279,25 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
                 return 'UPI ID looks like name@bank';
               },
             ),
-            _section('GST rates'),
+            _section('GST'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _composition,
+              title: Text(
+                'Composition scheme',
+                style: AppFonts.body(fontSize: AppText.body),
+              ),
+              subtitle: Text(
+                'Turn on only if you are registered under it. Bills are then '
+                'made without GST, as a bill of supply.',
+                style: AppFonts.body(
+                  fontSize: AppText.label,
+                  color: context.palette.textMuted,
+                ),
+              ),
+              onChanged: (v) => setState(() => _composition = v),
+            ),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -303,7 +318,8 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 6, bottom: 14),
               child: Text(
-                'Selected rate is the default on new bills.',
+                'Selected rate is the default on new bills.'
+                '${endedGstRates.contains(_defaultTax) ? ' 12% and 28% GST ended on 22 Sep 2025; choose another.' : ''}',
                 style: AppFonts.body(
                   fontSize: AppText.label,
                   color: context.palette.textMuted,

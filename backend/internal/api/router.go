@@ -252,6 +252,9 @@ func NewRouterWithOrigins(s *Server, allowedOrigins []string) http.Handler {
 		})
 	})
 
+	// The invoice link garages send to customers.
+	r.With(auth.RateLimit(120, time.Minute)).Get("/bill/{token}", s.publicBill)
+
 	// Everything outside /api is the public website (when SITE_DIR is set);
 	// unknown /api paths stay JSON 404s.
 	site := siteHandler(s.Config.SiteDir)

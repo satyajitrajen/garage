@@ -7,7 +7,6 @@ import 'package:garage_manager/models/quotation.dart';
 import 'package:garage_manager/models/staff.dart';
 import 'package:garage_manager/models/vehicle.dart';
 import 'package:garage_manager/providers/garage_provider.dart';
-import 'package:garage_manager/utils/gst_lines.dart';
 
 MaintenanceItem _item(String name, double price, double rate) => MaintenanceItem(
       id: name,
@@ -31,7 +30,7 @@ void main() {
       expect(inv.taxBreakdown[18.0], closeTo(324, 1e-9));
       expect(inv.taxBreakdown[28.0], closeTo(1232, 1e-9));
       expect(inv.grandTotal, closeTo(7756, 1e-9));
-      expect(inv.cgstAmount + inv.sgstAmount, closeTo(1556, 1e-9));
+      expect(inv.taxLines.fold(0.0, (s, l) => s + l.amount), closeTo(1556, 1e-9));
     });
 
     test('document discount is spread pro-rata before tax', () {
@@ -81,11 +80,12 @@ void main() {
       expect(inv.grandTotal, closeTo(6980.4, 1e-6));
     });
 
-    test('gstLines splits each rate into CGST and SGST', () {
+    test('older bills keep their CGST and SGST lines', () {
       expect(
-        gstLines({18.0: 324.0, 28.0: 1232.0})
-            .map((e) => '${e.key}=${e.value}')
-            .toList(),
+        Invoice(
+          id: 'i', invoiceNumber: 'INV', customerId: 'c', vehicleId: 'v',
+          kmReading: 0, items: items, perItemTax: true,
+        ).taxLines.map((l) => '${l.label}=${l.amount}').toList(),
         ['CGST (9%)=162.0', 'SGST (9%)=162.0', 'CGST (14%)=616.0', 'SGST (14%)=616.0'],
       );
     });

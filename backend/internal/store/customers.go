@@ -6,12 +6,12 @@ import (
 	"garage-backend/internal/models"
 )
 
-const customerColumns = `id, name, phone, whatsapp_number, email, address, gstin, notes, created_at`
+const customerColumns = `id, name, phone, whatsapp_number, email, address, gstin, notes, state_code, created_at`
 
 func scanCustomer(row scanner) (models.Customer, error) {
 	var c models.Customer
 	err := row.Scan(&c.ID, &c.Name, &c.Phone, &c.WhatsAppNumber, &c.Email,
-		&c.Address, &c.GSTIN, &c.Notes, &c.CreatedAt)
+		&c.Address, &c.GSTIN, &c.Notes, &c.StateCode, &c.CreatedAt)
 	return c, mapPGError(err)
 }
 
@@ -41,16 +41,17 @@ func (s *Store) CustomerByID(ctx context.Context, garageID, customerID string) (
 
 func (s *Store) CreateCustomer(ctx context.Context, garageID string, c models.Customer) (models.Customer, error) {
 	return scanCustomer(s.Pool.QueryRow(ctx,
-		`INSERT INTO customers (garage_id, name, phone, whatsapp_number, email, address, gstin, notes)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING `+customerColumns,
-		garageID, c.Name, c.Phone, c.WhatsAppNumber, c.Email, c.Address, c.GSTIN, c.Notes))
+		`INSERT INTO customers (garage_id, name, phone, whatsapp_number, email, address, gstin, notes, state_code)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,'')) RETURNING `+customerColumns,
+		garageID, c.Name, c.Phone, c.WhatsAppNumber, c.Email, c.Address, c.GSTIN, c.Notes, c.StateCode))
 }
 
 func (s *Store) UpdateCustomer(ctx context.Context, garageID string, c models.Customer) (models.Customer, error) {
 	return scanCustomer(s.Pool.QueryRow(ctx,
-		`UPDATE customers SET name=$3, phone=$4, whatsapp_number=$5, email=$6, address=$7, gstin=$8, notes=$9
+		`UPDATE customers SET name=$3, phone=$4, whatsapp_number=$5, email=$6, address=$7, gstin=$8, notes=$9,
+		                      state_code=NULLIF(COALESCE($10, state_code), '')
 		 WHERE garage_id = $1 AND id = $2 RETURNING `+customerColumns,
-		garageID, c.ID, c.Name, c.Phone, c.WhatsAppNumber, c.Email, c.Address, c.GSTIN, c.Notes))
+		garageID, c.ID, c.Name, c.Phone, c.WhatsAppNumber, c.Email, c.Address, c.GSTIN, c.Notes, c.StateCode))
 }
 
 func (s *Store) DeleteCustomer(ctx context.Context, garageID, customerID string) error {

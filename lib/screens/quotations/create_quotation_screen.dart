@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:garage_manager/theme/app_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../utils/gst_rules.dart';
 import '../../widgets/premium_widgets.dart';
 import '../../models/customer.dart';
 import '../../models/vehicle.dart';
@@ -13,7 +14,6 @@ import '../../theme/app_palette.dart';
 import '../../utils/app_snack_bar.dart';
 import '../../utils/currency_formatter.dart';
 import '../../utils/quantity_formatter.dart';
-import '../../utils/gst_lines.dart';
 import '../../widgets/empty_state_widget.dart';
 import '../maintenance/add_maintenance_screen.dart';
 import 'quotation_detail_screen.dart';
@@ -177,6 +177,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
           overallDiscount: discount,
           taxPercent: _taxPercent,
           perItemTax: _perItemTax,
+          gstRules: existing.gstRules,
           validityDays: _validityDays,
           status: existing.status,
           notes: notes,
@@ -262,16 +263,19 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
 
     final discount = double.tryParse(_discountController.text.trim()) ?? 0.0;
     // Preview through the model so the summary matches the saved estimate.
-    final draft = Quotation(
-      id: '',
-      quotationNumber: '',
-      customerId: widget.customer.id,
-      vehicleId: widget.vehicle.id,
-      kmReading: 0,
-      items: _items,
-      overallDiscount: discount,
-      taxPercent: _taxPercent,
-      perItemTax: _perItemTax,
+    final draft = context.read<GarageProvider>().quoteWithGst(
+      Quotation(
+        id: '',
+        quotationNumber: '',
+        customerId: widget.customer.id,
+        vehicleId: widget.vehicle.id,
+        kmReading: 0,
+        items: _items,
+        overallDiscount: discount,
+        taxPercent: _taxPercent,
+        perItemTax: _perItemTax,
+        gstRules: widget.existing?.gstRules ?? currentGstRules,
+      ),
     );
     final partsSubtotal = draft.partsSubtotal;
     final labourSubtotal = draft.labourSubtotal;
@@ -597,10 +601,10 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                       ),
                       const SizedBox(height: 6),
                     ],
-                    for (final line in gstLines(draft.taxBreakdown)) ...[
+                    for (final line in draft.taxLines) ...[
                       _buildSummaryRow(
-                        '${line.key}:',
-                        CurrencyFormatter.formatBill(line.value),
+                        '${line.label}:',
+                        CurrencyFormatter.formatBill(line.amount),
                         palette,
                       ),
                       const SizedBox(height: 6),

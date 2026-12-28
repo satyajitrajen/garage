@@ -17,4 +17,9 @@ type Quotation struct {
 	Notes           *string           `json:"notes"`
 	CreatedAt       time.Time         `json:"createdAt"`
 	ValidUntil      time.Time         `json:"validUntil"`
+	// GSTRules picks the tax math, see GSTRulesCurrent. The other two are set
+	// by the server from the garage's GSTIN and the customer.
+	GSTRules      int    `json:"gstRules"`
+	InterState    bool   `json:"interState"`
+	PlaceOfSupply string `json:"placeOfSupply"`
 }

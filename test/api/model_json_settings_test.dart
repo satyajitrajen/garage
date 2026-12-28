@@ -26,7 +26,7 @@ const settingsWire = {
 
 void main() {
   test('profile parses snake_case keys', () {
-    final p = profileFromJson(settingsWire['profile'] as Map<String, dynamic>);
+    final p = profileFromSettings(settingsWire);
     expect(p.name, 'NT Garage & Body Shop');
     expect(p.addressLine, '12 MG Road');
     expect(p.upiId, 'ntgarage@upi');

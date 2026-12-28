@@ -39,6 +39,10 @@ func (s *Server) createCustomer(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, 400, "invalid_request", "name and phone are required")
 		return
 	}
+	if msg := validateCustomerTax(&c, nil); msg != "" {
+		httputil.Error(w, 400, "invalid_request", msg)
+		return
+	}
 	created, err := s.Store.CreateCustomer(r.Context(), auth.GarageID(r.Context()), c)
 	if err != nil {
 		httputil.Error(w, 500, "internal", "could not create customer")
@@ -59,6 +63,19 @@ func (s *Server) updateCustomer(w http.ResponseWriter, r *http.Request) {
 	}
 	if c.Name == "" || c.Phone == "" {
 		httputil.Error(w, 400, "invalid_request", "name and phone are required")
+		return
+	}
+	stored, err := s.Store.CustomerByID(r.Context(), auth.GarageID(r.Context()), c.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		httputil.Error(w, 404, "not_found", "customer not found")
+		return
+	}
+	if err != nil {
+		httputil.Error(w, 500, "internal", "could not load customer")
+		return
+	}
+	if msg := validateCustomerTax(&c, stored.GSTIN); msg != "" {
+		httputil.Error(w, 400, "invalid_request", msg)
 		return
 	}
 	updated, err := s.Store.UpdateCustomer(r.Context(), auth.GarageID(r.Context()), c)

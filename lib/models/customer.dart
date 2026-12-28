@@ -6,6 +6,9 @@ class Customer {
   final String? email;
   final String? address;
   final String? gstin;
+
+  /// GST state code; null or blank = same state as the garage.
+  final String? stateCode;
   final String? notes;
   final DateTime createdAt;
 
@@ -17,6 +20,7 @@ class Customer {
     this.email,
     this.address,
     this.gstin,
+    this.stateCode,
     this.notes,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
@@ -34,6 +38,7 @@ class Customer {
     String? email,
     String? address,
     String? gstin,
+    String? stateCode,
     String? notes,
     DateTime? createdAt,
   }) {
@@ -45,6 +50,7 @@ class Customer {
       email: email ?? this.email,
       address: address ?? this.address,
       gstin: gstin ?? this.gstin,
+      stateCode: stateCode ?? this.stateCode,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
     );

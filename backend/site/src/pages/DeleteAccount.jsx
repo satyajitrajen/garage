@@ -109,6 +109,14 @@ export default function DeleteAccount() {
         </li>
       </ul>
 
+      <h2>Your subscription</h2>
+      <p>
+        If we delete your garage, we also cancel its online subscription, so you are not charged
+        again. If you subscribed through the App Store, cancel it in your Apple ID settings, because
+        only you can stop Apple billing. A garage that stays with another owner keeps its
+        subscription.
+      </p>
+
       <h2>What is kept, and for how long</h2>
       <ul>
         <li>

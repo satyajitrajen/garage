@@ -5,13 +5,14 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"garage-backend/internal/models"
 )
 
 const itemColumns = `id, name, category, unit_price, quantity, unit, discount_percent,
-	tax_percent, is_labour, part_number, notes, assigned_staff_id`
+	tax_percent, is_labour, part_number, notes, assigned_staff_id, hsn_code`
 
 // itemParent locates the document table an items table hangs off.
 type itemParent struct {
@@ -28,6 +29,7 @@ var itemParents = map[string]itemParent{
 // execer is satisfied by both *pgxpool.Pool and pgx.Tx.
 type execer interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
 func itemParentOf(itemsTable string) (itemParent, error) {
@@ -42,7 +44,7 @@ func scanItem(row scanner) (models.MaintenanceItem, error) {
 	var it models.MaintenanceItem
 	err := row.Scan(&it.ID, &it.Name, &it.Category, &it.UnitPrice, &it.Quantity, &it.Unit,
 		&it.DiscountPercent, &it.TaxPercent, &it.IsLabour, &it.PartNumber, &it.Notes,
-		&it.AssignedStaffID)
+		&it.AssignedStaffID, &it.HSNCode)
 	return it, mapPGError(err)
 }
 
@@ -94,7 +96,7 @@ func (s *Store) ItemsOfParents(ctx context.Context, itemsTable string, parentIDs
 		var it models.MaintenanceItem
 		if err := rows.Scan(&it.ID, &it.Name, &it.Category, &it.UnitPrice, &it.Quantity,
 			&it.Unit, &it.DiscountPercent, &it.TaxPercent, &it.IsLabour, &it.PartNumber,
-			&it.Notes, &it.AssignedStaffID, &parentID); err != nil {
+			&it.Notes, &it.AssignedStaffID, &it.HSNCode, &parentID); err != nil {
 			return nil, err
 		}
 		items[parentID] = append(items[parentID], it)
@@ -113,7 +115,7 @@ func (s *Store) ItemsByGarage(ctx context.Context, itemsTable, garageID string) 
 	rows, err := s.Pool.Query(ctx,
 		`SELECT it.id, it.name, it.category, it.unit_price, it.quantity, it.unit,
 		        it.discount_percent, it.tax_percent, it.is_labour, it.part_number,
-		        it.notes, it.assigned_staff_id, it.`+p.fkColumn+`
+		        it.notes, it.assigned_staff_id, it.hsn_code, it.`+p.fkColumn+`
 		 FROM `+itemsTable+` it
 		 JOIN `+p.parentTable+` d ON d.id = it.`+p.fkColumn+`
 		 WHERE d.garage_id = $1 ORDER BY it.created_at, it.id`, garageID)
@@ -127,7 +129,7 @@ func (s *Store) ItemsByGarage(ctx context.Context, itemsTable, garageID string) 
 		var it models.MaintenanceItem
 		if err := rows.Scan(&it.ID, &it.Name, &it.Category, &it.UnitPrice, &it.Quantity,
 			&it.Unit, &it.DiscountPercent, &it.TaxPercent, &it.IsLabour, &it.PartNumber,
-			&it.Notes, &it.AssignedStaffID, &parentID); err != nil {
+			&it.Notes, &it.AssignedStaffID, &it.HSNCode, &parentID); err != nil {
 			return nil, err
 		}
 		items[parentID] = append(items[parentID], it)
@@ -146,6 +148,9 @@ func replaceItemsOn(ctx context.Context, x execer, itemsTable, parentID string, 
 	if err != nil {
 		return err
 	}
+	if err := keepHSNCodes(ctx, x, itemsTable, p.fkColumn, parentID, items); err != nil {
+		return err
+	}
 	if _, err := x.Exec(ctx, `DELETE FROM `+itemsTable+` WHERE `+p.fkColumn+` = $1`, parentID); err != nil {
 		return mapPGError(err)
 	}
@@ -157,15 +162,47 @@ func replaceItemsOn(ctx context.Context, x execer, itemsTable, parentID string, 
 		if _, err := x.Exec(ctx,
 			`INSERT INTO `+itemsTable+` (id, `+p.fkColumn+`, name, category, unit_price, quantity,
 			                            unit, discount_percent, tax_percent, is_labour, part_number,
-			                            notes, assigned_staff_id)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+			                            notes, assigned_staff_id, hsn_code)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14,''))`,
 			it.ID, parentID, it.Name, it.Category, it.UnitPrice, it.Quantity, it.Unit,
 			it.DiscountPercent, it.TaxPercent, it.IsLabour, it.PartNumber, it.Notes,
-			it.AssignedStaffID); err != nil {
+			it.AssignedStaffID, it.HSNCode); err != nil {
 			return mapPGError(err)
 		}
 	}
 	return nil
+}
+
+// keepHSNCodes fills in the stored code of lines sent without one, so an app
+// version that doesn't know the field can't wipe it.
+func keepHSNCodes(ctx context.Context, x execer, itemsTable, fkColumn, parentID string, items []models.MaintenanceItem) error {
+	missing := false
+	for _, it := range items {
+		missing = missing || (it.HSNCode == nil && it.ID != "")
+	}
+	if !missing {
+		return nil
+	}
+	rows, err := x.Query(ctx,
+		`SELECT id, hsn_code FROM `+itemsTable+` WHERE `+fkColumn+` = $1 AND hsn_code IS NOT NULL`, parentID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	stored := map[string]string{}
+	for rows.Next() {
+		var id, code string
+		if err := rows.Scan(&id, &code); err != nil {
+			return err
+		}
+		stored[id] = code
+	}
+	for i := range items {
+		if code, ok := stored[items[i].ID]; ok && items[i].HSNCode == nil {
+			items[i].HSNCode = &code
+		}
+	}
+	return rows.Err()
 }
 
 // UpsertItem updates the item when its id already exists under the parent,
@@ -180,11 +217,12 @@ func (s *Store) UpsertItem(ctx context.Context, itemsTable, parentID string, it 
 		tag, err := s.Pool.Exec(ctx,
 			`UPDATE `+itemsTable+` SET name=$3, category=$4, unit_price=$5, quantity=$6, unit=$7,
 			                          discount_percent=$8, tax_percent=$9, is_labour=$10,
-			                          part_number=$11, notes=$12, assigned_staff_id=$13
+			                          part_number=$11, notes=$12, assigned_staff_id=$13,
+			                          hsn_code=NULLIF(COALESCE($14, hsn_code), '')
 			 WHERE `+p.fkColumn+` = $1 AND id = $2`,
 			parentID, it.ID, it.Name, it.Category, it.UnitPrice, it.Quantity, it.Unit,
 			it.DiscountPercent, it.TaxPercent, it.IsLabour, it.PartNumber, it.Notes,
-			it.AssignedStaffID)
+			it.AssignedStaffID, it.HSNCode)
 		if err != nil {
 			return models.MaintenanceItem{}, mapPGError(err)
 		}
@@ -197,11 +235,11 @@ func (s *Store) UpsertItem(ctx context.Context, itemsTable, parentID string, it 
 	_, err = s.Pool.Exec(ctx,
 		`INSERT INTO `+itemsTable+` (id, `+p.fkColumn+`, name, category, unit_price, quantity,
 		                            unit, discount_percent, tax_percent, is_labour, part_number,
-		                            notes, assigned_staff_id)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+		                            notes, assigned_staff_id, hsn_code)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14,''))`,
 		it.ID, parentID, it.Name, it.Category, it.UnitPrice, it.Quantity, it.Unit,
 		it.DiscountPercent, it.TaxPercent, it.IsLabour, it.PartNumber, it.Notes,
-		it.AssignedStaffID)
+		it.AssignedStaffID, it.HSNCode)
 	return it, mapPGError(err)
 }
 

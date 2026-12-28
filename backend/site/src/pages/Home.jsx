@@ -5,7 +5,7 @@ import { rupees, site } from '../site.config.js'
 
 const cards = [
   ['Job cards', 'Plate, KM, fuel, complaints and inspection in one place. Move the car through each stage with one tap.'],
-  ['GST done right', 'Each item keeps its own GST rate. Bills show CGST and SGST per slab, ready to share.'],
+  ['GST done right', 'Each item keeps its own GST rate. Bills show CGST and SGST, or IGST, per slab, ready to share.'],
   ['Payments and dues', 'Cash, UPI, card or part payments. Dues stay on the home screen until they are cleared.'],
   ['Staff and payroll', 'Attendance, salary advances and the monthly payout, with advances deducted for you.'],
 ]
@@ -73,7 +73,7 @@ export default function Home() {
             <span className="donut" aria-hidden="true" />
             <span>
               <span className="chip-label block">GST this month</span>
-              <strong>18% · 28%</strong>
+              <strong>5% · 18%</strong>
             </span>
           </div>
         </div>
