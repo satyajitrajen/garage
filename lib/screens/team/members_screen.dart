@@ -187,6 +187,8 @@ class _MembersScreenState extends State<MembersScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppDimens.radiusSheet),
@@ -386,6 +388,9 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
   late bool _active;
   bool _saving = false;
 
+  /// Shown in the sheet itself: a snack bar would be hidden behind it.
+  String? _error;
+
   String get _userId => widget.member['user_id'] as String;
   String get _name => (widget.member['name'] as String?) ?? 'Member';
 
@@ -401,14 +406,13 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
 
   Future<void> _savePermissions() async {
     if (_permissions.isEmpty) {
-      showAppSnackBar(
-        context,
-        'Pick at least one permission',
-        type: SnackBarType.error,
-      );
+      setState(() => _error = 'Pick at least one permission');
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await context.read<AuthProvider>().updateMember(
         userId: _userId,
@@ -419,17 +423,21 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       );
       if (!mounted) return;
       showAppSnackBar(context, 'Permissions updated.');
+      Navigator.pop(context);
       await widget.onChanged();
     } on ApiException catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+      setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
   Future<void> _toggleActive() async {
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await context.read<AuthProvider>().updateMember(
         userId: _userId,
@@ -444,7 +452,7 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       await widget.onChanged();
     } on ApiException catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+      setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -452,11 +460,7 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
 
   Future<void> _resetPassword() async {
     if (!context.read<AuthProvider>().isOwner) {
-      showAppSnackBar(
-        context,
-        'Only the owner can reset passwords.',
-        type: SnackBarType.error,
-      );
+      setState(() => _error = 'Only the owner can reset passwords.');
       return;
     }
     final password = await showFormSheet<String>(
@@ -466,7 +470,10 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       builder: (_, _) => const _PasswordDialog(),
     );
     if (password == null || !mounted) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await context.read<AuthProvider>().updateMember(
         userId: _userId,
@@ -476,7 +483,7 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       showAppSnackBar(context, 'Password reset.');
     } on ApiException catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
+      setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -484,11 +491,7 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
 
   Future<void> _remove() async {
     if (!context.read<AuthProvider>().isOwner) {
-      showAppSnackBar(
-        context,
-        'Only the owner can remove members.',
-        type: SnackBarType.error,
-      );
+      setState(() => _error = 'Only the owner can remove members.');
       return;
     }
     final ok = await showDialog<bool>(
@@ -509,7 +512,10 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       ),
     );
     if (ok != true || !mounted) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await context.read<AuthProvider>().deleteMember(_userId);
       if (!mounted) return;
@@ -518,8 +524,10 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
       await widget.onChanged();
     } on ApiException catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, errorMessage(e), type: SnackBarType.error);
-      setState(() => _saving = false);
+      setState(() {
+        _error = errorMessage(e);
+        _saving = false;
+      });
     }
   }
 
@@ -528,16 +536,27 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
     final palette = context.palette;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              _name,
-              style: AppFonts.body(
-                fontSize: AppText.title,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _name,
+                    style: AppFonts.body(
+                      fontSize: AppText.title,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
             ),
             Text(
               (widget.member['email'] as String?) ?? '',
@@ -569,6 +588,16 @@ class _MemberActionsSheetState extends State<_MemberActionsSheet> {
                             : _permissions.remove(p),
                       ),
               ),
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: AppFonts.body(
+                  fontSize: AppText.caption,
+                  color: palette.absent,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton(
               onPressed: _saving ? null : _savePermissions,
               child: const Text('Save permissions'),
@@ -786,6 +815,7 @@ class _MemberFormDialogState extends State<_MemberFormDialog> {
               TextField(
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
+                autocorrect: false,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                   labelText: 'Full name',

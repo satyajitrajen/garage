@@ -351,6 +351,7 @@ class _ItemFormState extends State<_ItemForm> {
                 controller: _name,
                 autofocus: widget.existing == null,
                 textCapitalization: TextCapitalization.words,
+                autocorrect: false,
                 decoration: const InputDecoration(
                   labelText: 'Name',
                   hintText: 'e.g. Brake pad set',

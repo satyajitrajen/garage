@@ -322,6 +322,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
+                    autocorrect: false,
                     textInputAction: TextInputAction.done,
                     maxLength: _maxName,
                     onChanged: (_) => setState(() {}),

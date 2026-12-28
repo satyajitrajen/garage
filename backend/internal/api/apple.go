@@ -32,6 +32,7 @@ const (
 var (
 	errAppleNotFound     = errors.New("apple: transaction not found")
 	errAppleUnauthorized = errors.New("apple: unauthorized")
+	errOldPlanNotStopped = errors.New("could not stop the earlier plan")
 )
 
 // appleTransaction is the decoded payload of a signedTransactionInfo JWS.
@@ -89,6 +90,13 @@ func (s *Server) verifyApplePurchase(w http.ResponseWriter, r *http.Request) {
 	status, err := s.applyAppleState(r.Context(), garageID, st)
 	if errors.Is(err, store.ErrDuplicate) {
 		httputil.Error(w, 409, "conflict", "purchase already linked to another workshop")
+		return
+	}
+	if errors.Is(err, errOldPlanNotStopped) {
+		// Nothing was saved. The app leaves the purchase unfinished, so it is
+		// sent again and can be linked later.
+		slog.Error("apple purchase not linked", "garage", garageID, "err", err)
+		httputil.Error(w, 502, "internal", "could not stop your earlier plan, please try again")
 		return
 	}
 	if err != nil {
@@ -200,6 +208,33 @@ func (s *Server) applyAppleState(ctx context.Context, garageID string, st appleS
 	if st.Tx.ExpiresDate > 0 {
 		t := time.UnixMilli(st.Tx.ExpiresDate).UTC()
 		periodEnd = &t
+	}
+	// A garage must never pay both Razorpay and Apple.
+	sub, err := s.Store.SubscriptionByGarage(ctx, garageID)
+	if err != nil {
+		return "", err
+	}
+	if sub.Provider == "razorpay" && sub.ProviderSubscription != "" {
+		if status != "active" {
+			// An old App Store purchase must not replace the plan in use.
+			return status, nil
+		}
+		// Check this before stopping anything: a refused purchase must not cost
+		// the garage the plan it has.
+		linked, err := s.Store.GarageIDByProviderSubscription(ctx, st.Tx.OriginalTransactionID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return "", err
+		}
+		if err == nil && linked != garageID {
+			return "", store.ErrDuplicate
+		}
+		// Finish even if the app disconnects: Razorpay and our copy must agree.
+		ctx = context.WithoutCancel(ctx)
+		// Whatever our status says: a checkout may be paid without us knowing
+		// yet, and a suspended garage is still charged.
+		if _, _, err := s.stopRazorpaySubscription(ctx, sub.ProviderSubscription); err != nil {
+			return "", fmt.Errorf("%w: %w", errOldPlanNotStopped, err)
+		}
 	}
 	return status, s.Store.SetAppleSubscription(ctx, garageID, st.Tx.OriginalTransactionID, plan, status, periodEnd)
 }

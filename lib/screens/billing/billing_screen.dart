@@ -35,6 +35,24 @@ DateTime? freeUntil(Map<String, dynamic>? billing) => isFreeOffer(billing)
     ? DateTime.tryParse((billing?['trial_ends_at'] as String?) ?? '')?.toLocal()
     : null;
 
+/// Whether the garage has a plan that another one must not be added to, because
+/// both would be charged. A Razorpay plan whose renewal failed does not count:
+/// the server stops it when an App Store plan is bought.
+bool hasLivePlan(Map<String, dynamic>? billing) {
+  if (((billing?['provider_subscription_id'] as String?) ?? '').isEmpty) {
+    return false;
+  }
+  final status = billing?['subscription_status'] ?? billing?['status'];
+  return status == 'active' ||
+      (status == 'past_due' && billing?['provider'] == 'apple');
+}
+
+/// Whether the last payment of a plan bought outside the App Store failed.
+bool outsidePaymentFailed(Map<String, dynamic>? billing) =>
+    ((billing?['provider_subscription_id'] as String?) ?? '').isNotEmpty &&
+    billing?['provider'] != 'apple' &&
+    (billing?['subscription_status'] ?? billing?['status']) == 'past_due';
+
 /// SaaS subscription screen: trial countdown, plan status, checkout, and
 /// cancel. On iOS plans are bought through Apple in-app purchase (App Store
 /// rule 3.1.1) and verified by the server. Elsewhere the server creates a
@@ -124,6 +142,17 @@ class _BillingScreenState extends State<BillingScreen>
     if (iap == null || gid == null) return;
     setState(() => _purchasing = true);
     try {
+      // The plan may have been paid on another device since this page opened.
+      final latest = await context.read<AuthProvider>().fetchBilling();
+      if (!mounted) return;
+      if (hasLivePlan(latest)) {
+        setState(() {
+          _billing = latest;
+          _purchasing = false;
+        });
+        showAppSnackBar(context, 'This garage already has a plan.');
+        return;
+      }
       await iap.buy(product, garageId: gid);
     } catch (_) {
       if (!mounted) return;
@@ -415,7 +444,7 @@ class _BillingScreenState extends State<BillingScreen>
       fontSize: AppText.caption,
       color: Theme.of(context).hintColor,
     );
-    final active = (_billing?['status'] as String?) == 'active';
+    final live = hasLivePlan(_billing);
     return [
       // App Review (3.1.2(c)) needs what the price buys stated next to it.
       Text(
@@ -457,7 +486,24 @@ class _BillingScreenState extends State<BillingScreen>
         ),
       ),
       const SizedBox(height: 8),
-      if (_products.isEmpty && _productsError == null)
+      if (outsidePaymentFailed(_billing)) ...[
+        Text(
+          'The last payment for your plan failed. If you choose a plan here, '
+          'it replaces the old one, which will not be charged again.',
+          style: AppFonts.body(),
+        ),
+        const SizedBox(height: 8),
+      ],
+      if (live)
+        Text(
+          _isApple
+              ? 'You already have a plan. To change or cancel it, or to update '
+                    'your payment method, tap Manage.'
+              : 'You already have a plan, paid outside the App Store. '
+                    'You do not need to buy another one.',
+          style: AppFonts.body(),
+        )
+      else if (_products.isEmpty && _productsError == null)
         const Padding(
           padding: EdgeInsets.all(24),
           child: Center(child: CircularProgressIndicator()),
@@ -498,7 +544,7 @@ class _BillingScreenState extends State<BillingScreen>
               child: const Text('Restore purchases'),
             ),
           ),
-          if (_isApple && active) ...[
+          if (_isApple && live) ...[
             const SizedBox(width: 12),
             Expanded(
               child: OutlinedButton(
