@@ -353,6 +353,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
               TextFormField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
+                autocorrect: false,
                 decoration: InputDecoration(
                   labelText: 'Customer Full Name *',
                   hintText: 'e.g. Ramesh Patel',
@@ -430,6 +431,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
                   decoration: const InputDecoration(
                     labelText: 'Email Address (Optional)',
                     hintText: 'e.g. customer@gmail.com',
@@ -577,6 +579,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                       child: TextFormField(
                         controller: _makeController,
                         textCapitalization: TextCapitalization.words,
+                        autocorrect: false,
                         decoration: const InputDecoration(
                           labelText: 'Make *',
                           hintText: 'e.g. Maruti / Hyundai / Honda',
@@ -593,6 +596,7 @@ class _AddCustomerScreenState extends State<AddCustomerScreen> {
                       child: TextFormField(
                         controller: _modelController,
                         textCapitalization: TextCapitalization.words,
+                        autocorrect: false,
                         decoration: const InputDecoration(
                           labelText: 'Model *',
                           hintText: 'e.g. Swift / Creta / City',

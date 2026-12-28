@@ -41,6 +41,16 @@ DateTime? freeUntil(Map<String, dynamic>? billing) => isFreeOffer(billing)
 /// Razorpay subscription and hands back its hosted payment page; the app
 /// opens it in the browser and re-reads status when the user comes back
 /// (activation arrives by webhook).
+/// Whether the garage already pays for a plan, through Razorpay or Apple.
+/// Another plan must not be offered then: both would be charged.
+bool hasLivePlan(Map<String, dynamic>? billing) {
+  if (((billing?['provider_subscription_id'] as String?) ?? '').isEmpty) {
+    return false;
+  }
+  final status = billing?['subscription_status'] ?? billing?['status'];
+  return status == 'active' || status == 'past_due';
+}
+
 class BillingScreen extends StatefulWidget {
   const BillingScreen({super.key});
 
@@ -124,6 +134,17 @@ class _BillingScreenState extends State<BillingScreen>
     if (iap == null || gid == null) return;
     setState(() => _purchasing = true);
     try {
+      // The plan may have been paid on another device since this page opened.
+      final latest = await context.read<AuthProvider>().fetchBilling();
+      if (!mounted) return;
+      if (hasLivePlan(latest)) {
+        setState(() {
+          _billing = latest;
+          _purchasing = false;
+        });
+        showAppSnackBar(context, 'This garage already has a plan.');
+        return;
+      }
       await iap.buy(product, garageId: gid);
     } catch (_) {
       if (!mounted) return;
@@ -415,7 +436,7 @@ class _BillingScreenState extends State<BillingScreen>
       fontSize: AppText.caption,
       color: Theme.of(context).hintColor,
     );
-    final active = (_billing?['status'] as String?) == 'active';
+    final live = hasLivePlan(_billing);
     return [
       // App Review (3.1.2(c)) needs what the price buys stated next to it.
       Text(
@@ -457,7 +478,15 @@ class _BillingScreenState extends State<BillingScreen>
         ),
       ),
       const SizedBox(height: 8),
-      if (_products.isEmpty && _productsError == null)
+      if (live)
+        Text(
+          _isApple
+              ? 'You already have a plan. To change or cancel it, tap Manage.'
+              : 'You already have a plan, paid outside the App Store. '
+                    'You do not need to buy another one.',
+          style: AppFonts.body(),
+        )
+      else if (_products.isEmpty && _productsError == null)
         const Padding(
           padding: EdgeInsets.all(24),
           child: Center(child: CircularProgressIndicator()),
@@ -498,7 +527,7 @@ class _BillingScreenState extends State<BillingScreen>
               child: const Text('Restore purchases'),
             ),
           ),
-          if (_isApple && active) ...[
+          if (_isApple && live) ...[
             const SizedBox(width: 12),
             Expanded(
               child: OutlinedButton(

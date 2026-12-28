@@ -110,6 +110,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     TextFormField(
                       controller: _name,
                       textCapitalization: TextCapitalization.words,
+                      autocorrect: false,
                       decoration: const InputDecoration(
                         labelText: 'Your name',
                         border: OutlineInputBorder(),
@@ -122,6 +123,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     TextFormField(
                       controller: _garage,
                       textCapitalization: TextCapitalization.words,
+                      autocorrect: false,
                       decoration: const InputDecoration(
                         labelText: 'Garage name',
                         border: OutlineInputBorder(),
@@ -135,6 +137,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     TextFormField(
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
                       decoration: const InputDecoration(
                         labelText: 'Email',
                         border: OutlineInputBorder(),

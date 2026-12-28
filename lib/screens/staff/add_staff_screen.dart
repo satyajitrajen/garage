@@ -154,6 +154,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
               TextFormField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
+                autocorrect: false,
                 decoration: InputDecoration(
                   labelText: 'Staff Full Name *',
                   hintText: 'e.g. Ramesh Sharma',
@@ -232,6 +233,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
                 decoration: const InputDecoration(
                   labelText: 'Email Address (Optional)',
                   prefixIcon: Icon(Icons.email_outlined),

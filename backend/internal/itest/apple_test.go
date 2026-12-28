@@ -40,7 +40,7 @@ type appleHarness struct {
 	token  atomic.Value // garage id stamped as appAccountToken
 }
 
-func newAppleHarness(t *testing.T) *appleHarness {
+func newAppleHarness(t *testing.T, razorpayBase ...string) *appleHarness {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -77,6 +77,10 @@ func newAppleHarness(t *testing.T) *appleHarness {
 	}))
 	t.Cleanup(apple.Close)
 
+	base := ""
+	if len(razorpayBase) > 0 {
+		base = razorpayBase[0]
+	}
 	h.srv = httptest.NewServer(api.NewRouter(&api.Server{
 		Store:  store.New(pool),
 		Issuer: auth.NewTokenIssuer("test-secret-16-chars"),
@@ -86,6 +90,7 @@ func newAppleHarness(t *testing.T) *appleHarness {
 			AppleProductMonthly: "com.nexory.garage.pro.monthly",
 			AppleProductYearly:  "com.nexory.garage.pro.yearly",
 			AppleAPIBase:        apple.URL,
+			RazorpayKeyID:       "rzp_key", RazorpayKeySecret: "rzp_secret", RazorpayAPIBase: base,
 		},
 	}))
 	t.Cleanup(h.srv.Close)
@@ -172,4 +177,46 @@ func TestAppleVerifyOwnerOnlyAndUnconfigured(t *testing.T) {
 	if status != 403 {
 		t.Fatalf("staff: status %d body %s", status, data)
 	}
+}
+
+// A garage must never pay Razorpay and Apple at the same time.
+func TestApplePurchaseStopsRazorpay(t *testing.T) {
+	truncate(t)
+	fake := &fakeRazorpay{status: "active", end: time.Now().AddDate(0, 0, 20)}
+	rzp := httptest.NewServer(fake)
+	defer rzp.Close()
+	h := newAppleHarness(t, rzp.URL)
+	owner := registerOwner(t, "apple-rzp")
+	gid := owner.Memberships[0].GarageID
+	h.token.Store(gid)
+	if _, err := pool.Exec(ctx, `UPDATE subscriptions SET status='active', plan_code='monthly',
+		provider='razorpay', provider_subscription_id='sub_c' WHERE garage_id=$1`, gid); err != nil {
+		t.Fatal(err)
+	}
+	verify := func(want int, provider, id string, cancels int) {
+		t.Helper()
+		code, data := h.post(t, "/api/garages/"+gid+"/billing/apple", owner.AccessToken, gid,
+			map[string]string{"transaction_id": "tx-1"})
+		if code != want {
+			t.Fatalf("verify: status %d body %s", code, data)
+		}
+		sub, err := store.New(pool).SubscriptionByGarage(ctx, gid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sub.Provider != provider || sub.ProviderSubscription != id || sub.Status != "active" || fake.cancels != cancels {
+			t.Fatalf("cancels %d, subscription %+v", fake.cancels, sub)
+		}
+	}
+	// An expired App Store purchase leaves the plan in use alone.
+	h.status.Store(2)
+	verify(200, "razorpay", "sub_c", 0)
+	// Razorpay cannot be reached: nothing changes, so its id is not lost.
+	h.status.Store(1)
+	fake.down = true
+	verify(502, "razorpay", "sub_c", 0)
+	// The retry stops Razorpay once and then links the purchase.
+	fake.down = false
+	verify(200, "apple", "tx-1", 1)
+	verify(200, "apple", "tx-1", 1)
 }
