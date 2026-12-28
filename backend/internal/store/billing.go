@@ -249,28 +249,30 @@ func (s *Store) GarageExists(ctx context.Context, garageID string) (bool, error)
 	return ok, mapPGError(err)
 }
 
+// CanStartCheckout reports whether a new subscription may take this one's
+// place: nothing is linked, it is over, or its checkout was never paid.
+func (s Subscription) CanStartCheckout() bool {
+	return s.ProviderSubscription == "" || s.Status == "cancelled" ||
+		(s.Status == "trialing" && s.Provider == "razorpay")
+}
+
 // SetProviderSubscription records the Razorpay subscription created at
 // checkout so later payment.* webhooks can resolve the garage. Status is
-// left alone: activation only ever arrives via a signed webhook.
-// SetProviderSubscription links a Razorpay subscription. A different live
-// provider id is left in place so checkout cannot detach App Store billing.
-func (s *Store) SetProviderSubscription(ctx context.Context, garageID, providerSubID, planCode string) error {
+// left alone: activation only ever arrives via a signed webhook. It returns
+// ErrConflict when prev, which the caller checked with CanStartCheckout, is no
+// longer what the garage has.
+func (s *Store) SetProviderSubscription(ctx context.Context, prev Subscription, providerSubID, planCode string) error {
 	tag, err := s.Pool.Exec(ctx,
 		`UPDATE subscriptions SET provider='razorpay', provider_subscription_id=$2, plan_code=$3,
 		 current_period_end=CASE WHEN provider='razorpay' THEN current_period_end END
 		 WHERE garage_id=$1
-		   AND (COALESCE(provider_subscription_id, '') = ''
-		        OR provider_subscription_id = $2
-		        OR status = 'cancelled')`,
-		garageID, providerSubID, planCode)
+		   AND COALESCE(provider_subscription_id, '') = $4 AND provider = $5 AND status = $6`,
+		prev.GarageID, providerSubID, planCode, prev.ProviderSubscription, prev.Provider, prev.Status)
 	if err != nil {
 		return mapPGError(err)
 	}
 	if tag.RowsAffected() > 0 {
 		return nil
-	}
-	if _, err := s.SubscriptionByGarage(ctx, garageID); err != nil {
-		return err
 	}
 	return ErrConflict
 }

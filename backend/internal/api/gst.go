@@ -86,7 +86,17 @@ func (s *Server) applyGST(ctx context.Context, garageID string, d gstDocument) r
 	return refCheck{}
 }
 
+// applyInvoiceGST sets the tax fields and the seller and buyer details.
 func (s *Server) applyInvoiceGST(ctx context.Context, garageID string, inv *models.Invoice) refCheck {
+	settings, err := s.Store.GetOrCreateSettings(ctx, garageID)
+	if err != nil {
+		return refCheck{500, "internal", "could not load settings"}
+	}
+	customer, err := s.Store.CustomerByID(ctx, garageID, inv.CustomerID)
+	if err != nil {
+		return refCheck{500, "internal", "could not load customer"}
+	}
+	inv.FreezeParties(settings, customer)
 	return s.applyGST(ctx, garageID, gstDocument{rules: &inv.GSTRules, interState: &inv.InterState,
 		place: &inv.PlaceOfSupply, customerID: inv.CustomerID, items: inv.Items,
 		perItemTax: inv.PerItemTax, documentTax: inv.TaxPercent})

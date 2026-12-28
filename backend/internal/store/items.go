@@ -30,6 +30,7 @@ var itemParents = map[string]itemParent{
 type execer interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
 func itemParentOf(itemsTable string) (itemParent, error) {
@@ -142,7 +143,8 @@ func (s *Store) ItemsByGarage(ctx context.Context, itemsTable, garageID string) 
 // wholesale, mirroring the mock's update setters). Empty item ids get server
 // uuids; supplied ids are preserved so the client's upsert-by-id contract
 // keeps working. Table names come from the compile-time itemParents map,
-// never from request input.
+// never from request input. The numbers in items become the stored ones, so
+// that a response adds up to the same total as a later read.
 func replaceItemsOn(ctx context.Context, x execer, itemsTable, parentID string, items []models.MaintenanceItem) error {
 	p, err := itemParentOf(itemsTable)
 	if err != nil {
@@ -159,14 +161,16 @@ func replaceItemsOn(ctx context.Context, x execer, itemsTable, parentID string, 
 		if it.ID == "" {
 			it.ID = uuid.NewString()
 		}
-		if _, err := x.Exec(ctx,
+		if err := x.QueryRow(ctx,
 			`INSERT INTO `+itemsTable+` (id, `+p.fkColumn+`, name, category, unit_price, quantity,
 			                            unit, discount_percent, tax_percent, is_labour, part_number,
 			                            notes, assigned_staff_id, hsn_code)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14,''))`,
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14,''))
+			 RETURNING unit_price, quantity, discount_percent, tax_percent`,
 			it.ID, parentID, it.Name, it.Category, it.UnitPrice, it.Quantity, it.Unit,
 			it.DiscountPercent, it.TaxPercent, it.IsLabour, it.PartNumber, it.Notes,
-			it.AssignedStaffID, it.HSNCode); err != nil {
+			it.AssignedStaffID, it.HSNCode).Scan(
+			&it.UnitPrice, &it.Quantity, &it.DiscountPercent, &it.TaxPercent); err != nil {
 			return mapPGError(err)
 		}
 	}

@@ -4,6 +4,7 @@ import '../models/customer.dart';
 import '../models/invoice.dart';
 import '../models/payment.dart';
 import '../models/vehicle.dart';
+import 'bill_parties.dart';
 import 'currency_formatter.dart';
 import 'date_formatter.dart';
 import 'gst_rules.dart';
@@ -27,7 +28,7 @@ String billMessage({
 }) {
   final garage = profile.name.trim();
   final docType = billDocType(
-    profile,
+    sellerOnBill(invoice, profile),
     taxed: invoice.taxBreakdown.isNotEmpty,
   ).toLowerCase();
   final name = customer?.name.trim() ?? '';

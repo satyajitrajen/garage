@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"errors"
@@ -104,19 +105,59 @@ func (s *Server) createCheckout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	garageID := auth.GarageID(r.Context())
-	sub, err := s.createRazorpaySubscription(r.Context(), planID, totalCount, garageID)
+	prev, err := s.Store.SubscriptionByGarage(r.Context(), garageID)
 	if err != nil {
-		slog.Error("razorpay subscription create failed", "garage", garageID, "err", err)
-		httputil.Error(w, 502, "internal", "could not start checkout, please try again")
+		httputil.Error(w, 500, "internal", "could not load subscription")
 		return
 	}
-	if err := s.Store.SetProviderSubscription(r.Context(), garageID, sub.ID, req.Plan); err != nil {
-		if errors.Is(err, store.ErrConflict) {
-			httputil.Error(w, 409, "conflict", "this garage already has a subscription")
+	if !prev.CanStartCheckout() {
+		httputil.Error(w, 409, "conflict", "this garage already has a subscription")
+		return
+	}
+	// Finish even if the app disconnects: a payment page nobody recorded could
+	// still be paid.
+	ctx := context.WithoutCancel(r.Context())
+	var sub razorpaySubscription
+	replaces := "" // an unpaid checkout for the other plan
+	if prev.Provider == "razorpay" && prev.ProviderSubscription != "" {
+		old, err := s.fetchRazorpaySubscription(ctx, prev.ProviderSubscription)
+		switch {
+		case err != nil:
+			slog.Error("razorpay subscription check failed", "garage", garageID, "subscription", prev.ProviderSubscription, "err", err)
+			httputil.Error(w, 502, "internal", "could not start checkout, please try again")
+			return
+		case old.over():
+		case old.Status != "created":
+			// Paid, but the webhook is still on its way, or marked cancelled
+			// here while Razorpay goes on charging.
+			httputil.Error(w, 409, "conflict", "this garage already has a subscription. If you just paid, it shows here in a few minutes")
+			return
+		case old.PlanID == planID && old.ShortURL != "":
+			sub = old // the same page again, so it can't be paid twice
+		default:
+			replaces = old.ID
+		}
+	}
+	if sub.ID == "" {
+		sub, err = s.createRazorpaySubscription(ctx, planID, totalCount, garageID)
+		if err != nil {
+			slog.Error("razorpay subscription create failed", "garage", garageID, "err", err)
+			httputil.Error(w, 502, "internal", "could not start checkout, please try again")
 			return
 		}
-		httputil.Error(w, 500, "internal", "could not save subscription")
-		return
+		if err := s.Store.SetProviderSubscription(ctx, prev, sub.ID, req.Plan); err != nil {
+			// The customer never sees this page, so close it again.
+			s.closeCheckout(ctx, garageID, sub.ID)
+			if errors.Is(err, store.ErrConflict) {
+				httputil.Error(w, 409, "conflict", "another checkout was just started for this garage, please try again")
+				return
+			}
+			httputil.Error(w, 500, "internal", "could not save subscription")
+			return
+		}
+		if replaces != "" {
+			s.closeCheckout(ctx, garageID, replaces)
+		}
 	}
 	httputil.JSON(w, 200, map[string]any{
 		"configured": true, "key_id": s.Config.RazorpayKeyID,
@@ -126,8 +167,51 @@ func (s *Server) createCheckout(w http.ResponseWriter, r *http.Request) {
 }
 
 type razorpaySubscription struct {
-	ID       string `json:"id"`
-	ShortURL string `json:"short_url"`
+	ID         string `json:"id"`
+	PlanID     string `json:"plan_id"`
+	Status     string `json:"status"`
+	CurrentEnd int64  `json:"current_end"`
+	ShortURL   string `json:"short_url"`
+}
+
+// over reports whether Razorpay will never charge the subscription again.
+func (r razorpaySubscription) over() bool {
+	return r.Status == "cancelled" || r.Status == "completed" || r.Status == "expired"
+}
+
+// closeCheckout ends a checkout that must not be paid any more. If that fails
+// and the page is paid after all, keepOneSubscription ends the extra one.
+func (s *Server) closeCheckout(ctx context.Context, garageID, subID string) {
+	if _, _, err := s.stopRazorpaySubscription(ctx, subID); err != nil {
+		slog.Error("unpaid razorpay checkout not closed", "garage", garageID, "subscription", subID, "err", err)
+	}
+}
+
+// errUnknownAtRazorpay means that Razorpay has no such subscription.
+var errUnknownAtRazorpay = errors.New("razorpay does not know this id")
+
+// fetchRazorpaySubscription loads a subscription. One that does not exist
+// counts as expired, but only for a live key: a test key does not see live
+// subscriptions, which may still be charging.
+func (s *Server) fetchRazorpaySubscription(ctx context.Context, subID string) (razorpaySubscription, error) {
+	return s.callRazorpaySubscription(ctx, subID, "GET", "", nil)
+}
+
+func (s *Server) callRazorpaySubscription(ctx context.Context, subID, method, action string, payload any) (razorpaySubscription, error) {
+	raw, err := s.razorpay(ctx, method, "/v1/subscriptions/"+url.PathEscape(subID)+action, payload)
+	if errors.Is(err, errUnknownAtRazorpay) && strings.HasPrefix(s.Config.RazorpayKeyID, "rzp_live_") {
+		slog.Error("subscription unknown to razorpay, treated as ended: if it was made in another razorpay account, cancel it there",
+			"subscription", subID)
+		return razorpaySubscription{ID: subID, Status: "expired"}, nil
+	}
+	if err != nil {
+		return razorpaySubscription{}, err
+	}
+	var sub razorpaySubscription
+	if err := json.Unmarshal(raw, &sub); err != nil || sub.ID != subID {
+		return razorpaySubscription{}, fmt.Errorf("unexpected razorpay response: %s", raw)
+	}
+	return sub, nil
 }
 
 func (s *Server) createRazorpaySubscription(ctx context.Context, planID string, totalCount int, garageID string) (razorpaySubscription, error) {
@@ -174,6 +258,17 @@ func (s *Server) razorpay(ctx context.Context, method, path string, payload any)
 	if err != nil {
 		return nil, err
 	}
+	if res.StatusCode == 400 {
+		var body struct {
+			Error struct {
+				Description string `json:"description"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(raw, &body)
+		if strings.Contains(strings.ToLower(body.Error.Description), "does not exist") {
+			return nil, fmt.Errorf("%w: %s", errUnknownAtRazorpay, raw)
+		}
+	}
 	if res.StatusCode/100 != 2 {
 		return nil, fmt.Errorf("razorpay status %d: %s", res.StatusCode, raw)
 	}
@@ -187,45 +282,25 @@ func (s *Server) razorpay(ctx context.Context, method, path string, payload any)
 // already ended the subscription. It only succeeds once Razorpay has confirmed
 // that the subscription is over.
 func (s *Server) stopRazorpaySubscription(ctx context.Context, subID string) (cycleEnd time.Time, alreadyOver bool, err error) {
-	type state struct {
-		ID         string `json:"id"`
-		Status     string `json:"status"`
-		CurrentEnd int64  `json:"current_end"`
-	}
-	path := "/v1/subscriptions/" + url.PathEscape(subID)
-	call := func(method, path string, payload any) (state, error) {
-		raw, err := s.razorpay(ctx, method, path, payload)
-		if err != nil {
-			return state{}, err
-		}
-		var st state
-		if err := json.Unmarshal(raw, &st); err != nil || st.ID != subID {
-			return state{}, fmt.Errorf("unexpected razorpay response: %s", raw)
-		}
-		return st, nil
-	}
-	over := func(st state) bool {
-		return st.Status == "cancelled" || st.Status == "completed" || st.Status == "expired"
-	}
-	before, err := call("GET", path, nil)
+	before, err := s.fetchRazorpaySubscription(ctx, subID)
 	if err != nil {
 		return time.Time{}, false, err
 	}
 	if before.CurrentEnd > 0 {
 		cycleEnd = time.Unix(before.CurrentEnd, 0)
 	}
-	if over(before) {
+	if before.over() {
 		return cycleEnd, true, nil
 	}
-	after, err := call("POST", path+"/cancel", map[string]any{"cancel_at_cycle_end": false})
-	if err != nil || !over(after) {
+	after, err := s.callRazorpaySubscription(ctx, subID, "POST", "/cancel", map[string]any{"cancel_at_cycle_end": false})
+	if err != nil || !after.over() {
 		// The answer may have been lost, or a second tap got there first.
-		now, getErr := call("GET", path, nil)
+		now, getErr := s.fetchRazorpaySubscription(ctx, subID)
 		if getErr == nil && now.Status == "created" {
 			// Never authorised by the customer, so Razorpay cannot charge it.
 			return time.Time{}, false, nil
 		}
-		if getErr != nil || !over(now) {
+		if getErr != nil || !now.over() {
 			return time.Time{}, false, fmt.Errorf("razorpay did not cancel (status %q): %w", now.Status, errors.Join(err, getErr))
 		}
 	}
@@ -346,7 +421,7 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 		httputil.JSON(w, 200, map[string]string{"status": "ok"})
 		return
 	}
-	wasActive := false
+	wasActive, plan := false, ""
 	if apply {
 		sub, subErr := s.Store.SubscriptionByGarage(r.Context(), garageID)
 		wasActive = subErr == nil && sub.Status == "active"
@@ -366,6 +441,21 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 				slog.Error("razorpay subscription paid by an app store garage was stopped: refund it in the Razorpay dashboard",
 					"garage", garageID, "subscription", oldID)
 			}
+		}
+		// Two checkout pages were paid, or an old one was: only one
+		// subscription may go on charging the garage.
+		chosen := false
+		if subErr == nil && apply && status == "active" && sub.Provider == "razorpay" && s.Config.RazorpayKeySecret != "" &&
+			sub.ProviderSubscription != "" && evt.Payload.Subscription.ID != "" && evt.Payload.Subscription.ID != sub.ProviderSubscription {
+			chosen, plan, err = s.keepOneSubscription(context.WithoutCancel(r.Context()), sub, evt.Payload.Subscription.ID)
+			if err != nil {
+				slog.Error("second razorpay subscription not settled, will retry", "garage", garageID,
+					"linked", sub.ProviderSubscription, "paid", evt.Payload.Subscription.ID, "err", err)
+				_ = s.Store.DeleteSubscriptionEvent(r.Context(), evt.ID)
+				httputil.Error(w, 500, "internal", "could not settle the second subscription")
+				return
+			}
+			apply = chosen
 		}
 		// A failed payment must not pull a cancelled or admin-suspended
 		// garage back to past_due. A newer charge still clears suspension.
@@ -388,7 +478,7 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 			evt.Payload.Subscription.ID != "" && evt.Payload.Subscription.ID != sub.ProviderSubscription {
 			apply = false
 		}
-		if apply && subErr == nil {
+		if apply && !chosen && subErr == nil {
 			if created := eventCreatedAt(generic); !created.IsZero() {
 				changedAt, atErr := s.Store.SubscriptionStatusChangedAt(r.Context(), garageID)
 				if atErr == nil && !created.After(changedAt) {
@@ -408,7 +498,7 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 			}
 			err = s.Store.CancelSubscription(r.Context(), garageID, paidUntil)
 		} else {
-			err = s.Store.UpdateSubscriptionStatus(r.Context(), garageID, status, evt.Payload.Subscription.ID, "")
+			err = s.Store.UpdateSubscriptionStatus(r.Context(), garageID, status, evt.Payload.Subscription.ID, plan)
 		}
 		if err != nil {
 			_ = s.Store.DeleteSubscriptionEvent(r.Context(), evt.ID)
@@ -423,6 +513,47 @@ func (s *Server) razorpayWebhook(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	httputil.JSON(w, 200, map[string]string{"status": "ok"})
+}
+
+// keepOneSubscription settles a payment on paidID while the garage is linked to
+// another Razorpay subscription. If the linked one is already being paid, paidID
+// is ended. Otherwise the linked one is ended and take is true: paidID is the
+// garage's subscription from now on, for the returned plan. Both are looked up at
+// Razorpay, because events can arrive late and out of order.
+func (s *Server) keepOneSubscription(ctx context.Context, linked store.Subscription, paidID string) (take bool, plan string, err error) {
+	paid, err := s.fetchRazorpaySubscription(ctx, paidID)
+	if err != nil {
+		return false, "", err
+	}
+	if paid.Status != "active" {
+		if paid.over() {
+			slog.Error("razorpay subscription was paid but has ended: check in the Razorpay dashboard whether to refund it",
+				"garage", linked.GarageID, "subscription", paidID)
+		}
+		return false, "", nil
+	}
+	current, err := s.fetchRazorpaySubscription(ctx, linked.ProviderSubscription)
+	if err != nil {
+		return false, "", err
+	}
+	if current.Status == "active" {
+		if _, _, err := s.stopRazorpaySubscription(ctx, paidID); err != nil {
+			return false, "", err
+		}
+		slog.Error("garage paid for two razorpay subscriptions, the extra one was stopped: refund it in the Razorpay dashboard",
+			"garage", linked.GarageID, "kept", linked.ProviderSubscription, "stopped", paidID)
+		return false, "", nil
+	}
+	if _, _, err := s.stopRazorpaySubscription(ctx, linked.ProviderSubscription); err != nil {
+		return false, "", err
+	}
+	switch paid.PlanID {
+	case s.Config.RazorpayPlanMonthly:
+		plan = "monthly"
+	case s.Config.RazorpayPlanYearly:
+		plan = "yearly"
+	}
+	return true, plan, nil
 }
 
 // razorpayEntityStatus reads payload.subscription.entity.status.

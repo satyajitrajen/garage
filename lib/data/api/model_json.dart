@@ -413,6 +413,24 @@ Invoice invoiceFromJson(Map<String, dynamic> j) => Invoice(
   notes: _str(j, 'notes'),
   termsAndConditions: _str(j, 'termsAndConditions'),
   shareToken: _str(j, 'shareToken'),
+  seller: switch (j['seller']) {
+    final Map<String, dynamic> s => (
+      name: _str(s, 'name') ?? '',
+      addressLine: _str(s, 'addressLine') ?? '',
+      city: _str(s, 'city') ?? '',
+      gstin: _str(s, 'gstin') ?? '',
+      compositionScheme: s['compositionScheme'] == true,
+    ),
+    _ => null,
+  },
+  buyer: switch (j['buyer']) {
+    final Map<String, dynamic> b => (
+      name: _str(b, 'name') ?? '',
+      address: _str(b, 'address') ?? '',
+      gstin: _str(b, 'gstin') ?? '',
+    ),
+    _ => null,
+  },
 );
 
 // ----- Expense -----
