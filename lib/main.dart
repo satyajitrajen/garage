@@ -45,7 +45,7 @@ Future<void> main() async {
         'NX_APP_KEY',
         defaultValue: 'nxapp_f18a42ebbb54c74409b510527018014cca82b69cb6cde371',
       ),
-      appVersion: '1.0.0+5',
+      appVersion: '1.0.1+8',
     );
   }
 
